@@ -130,6 +130,7 @@ footer.note {
       <select id="status">
         <option value="active">在職</option>
         <option value="all">全部</option>
+        <option value="leave">留職停薪</option>
         <option value="resigned">離職</option>
       </select>
       <span class="stat">顯示 <b id="count">0</b> / <b id="total">0</b> 位</span>
@@ -180,7 +181,8 @@ function render() {
   let list = EMPLOYEES.slice();
   if (cam !== 'all') list = list.filter(e => e['校區'] === cam);
   if (stat === 'active')   list = list.filter(e => e['在職狀態'] === '在職');
-  if (stat === 'resigned') list = list.filter(e => e['在職狀態'] !== '在職');
+  if (stat === 'leave')    list = list.filter(e => e['在職狀態'] === '留職停薪');
+  if (stat === 'resigned') list = list.filter(e => e['在職狀態'] !== '在職' && e['在職狀態'] !== '留職停薪');
   if (q) list = list.filter(e =>
     String(e['員工編號']||'').toLowerCase().includes(q) ||
     String(e['員工姓名']||'').toLowerCase().includes(q) ||
@@ -219,6 +221,6 @@ $('status').addEventListener('change', render);
 
 loadData();
 </script>
-<div style="position:fixed;right:12px;bottom:10px;z-index:9999;font:700 12px 'Courier New',monospace;color:#475569;background:rgba(255,255,255,.85);padding:3px 9px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.12)" title="版本（修改記錄請見主系統右下角）">V20261013V2045</div>
+<div style="position:fixed;right:12px;bottom:10px;z-index:9999;font:700 12px 'Courier New',monospace;color:#475569;background:rgba(255,255,255,.85);padding:3px 9px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.12)" title="版本（修改記錄請見主系統右下角）">V20261124V1500</div>
 </body>
 </html>

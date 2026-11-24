@@ -2225,7 +2225,7 @@
 <body>
 
 <!-- 右下角版本 — 每次修改：在下方 APP_CHANGELOG 最上面加一筆（版本格式 VyyyymmddVhhmm），版本號會自動顯示 -->
-<div id="editStamp" class="no-print" title="點我查看修改記錄" onclick="openChangelog()">V20261115V2000</div>
+<div id="editStamp" class="no-print" title="點我查看修改記錄" onclick="openChangelog()">V20261124V1500</div>
 
 <!-- 修改記錄視窗 -->
 <div id="changelogModal" class="no-print" onclick="if(event.target===this)closeChangelog()">
@@ -3199,6 +3199,7 @@
         <select id="ownStatus">
           <option value="active">在職 Active</option>
           <option value="all">全部 (含離職)</option>
+          <option value="leave">留職停薪</option>
           <option value="resigned">已離職</option>
         </select>
       </div>
@@ -3222,7 +3223,7 @@
     </div>
 
     <div class="mgr-meta">
-      <span>顯示 <b id="ownCount">0</b> 人 · 在職 <b id="ownActive">0</b> · 離職 <b id="ownResigned">0</b></span>
+      <span>顯示 <b id="ownCount">0</b> 人 · 在職 <b id="ownActive">0</b> · 留職停薪 <b id="ownLeave">0</b> · 離職 <b id="ownResigned">0</b></span>
       <span class="save-status ok" id="ownSaveStatus">✓ 已自動儲存</span>
     </div>
 
@@ -10036,7 +10037,8 @@
     let emps = DATA.employees.slice();
     if (campus !== 'all') emps = emps.filter(e => e['校區'] === campus);
     if (status === 'active') emps = emps.filter(e => e['在職狀態'] === '在職');
-    else if (status === 'resigned') emps = emps.filter(e => e['在職狀態'] !== '在職');
+    else if (status === 'leave') emps = emps.filter(e => e['在職狀態'] === '留職停薪');
+    else if (status === 'resigned') emps = emps.filter(e => e['在職狀態'] !== '在職' && e['在職狀態'] !== '留職停薪');
     if (search) {
       emps = emps.filter(e =>
         String(e['員工編號']).toLowerCase().includes(search) ||
@@ -10049,7 +10051,8 @@
     // Stats
     $('ownCount').textContent = emps.length;
     $('ownActive').textContent = DATA.employees.filter(e => e['在職狀態'] === '在職').length;
-    $('ownResigned').textContent = DATA.employees.filter(e => e['在職狀態'] !== '在職').length;
+    if ($('ownLeave')) $('ownLeave').textContent = DATA.employees.filter(e => e['在職狀態'] === '留職停薪').length;
+    $('ownResigned').textContent = DATA.employees.filter(e => e['在職狀態'] !== '在職' && e['在職狀態'] !== '留職停薪').length;
 
     const tbody = $('ownTbody');
     if (!emps.length) {
@@ -12055,6 +12058,14 @@
   // ── 版本與修改記錄 ──────────────────────────────────────────────
   // 每次修改系統：在陣列「最上面」新增一筆。版本格式 VyyyymmddVhhmm（例：V20261009V2100 = 2026/10/09 21:00）
   const APP_CHANGELOG = [
+    {
+      version: 'V20261124V1500', date: '2026-11-24 15:00',
+      changes: [
+        '👥 員工管理：「狀態 Status」篩選新增「留職停薪」選項；統計列新增留職停薪人數',
+        '「已離職」篩選與離職人數不再包含留職停薪的員工',
+        '員工編號查詢頁（Employee_Number.html）狀態篩選同步新增「留職停薪」'
+      ]
+    },
     {
       version: 'V20261115V2000', date: '2026-11-15 20:00',
       changes: [
