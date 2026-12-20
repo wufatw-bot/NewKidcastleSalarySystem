@@ -2074,6 +2074,9 @@
   .change-pwd-link:hover { text-decoration: underline; }
 
   /* 🛡 主管權限設定 */
+  #mgrCampusTbl { width:100%; font-size:12px; }
+  #mgrCampusTbl th, #mgrCampusTbl td { padding:6px 4px; }
+  #mgrCampusTbl select { width:100%; min-width:88px; padding:5px 3px; font-size:12px; }
   .mp-group { margin-bottom:12px; border:1px solid #e9e5ff; border-radius:10px; overflow:hidden; }
   .mp-group-h { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;
     padding:8px 12px; background:#F5F3FF; color:#5B21B6; font-size:13px; }
@@ -3150,7 +3153,7 @@
         <button class="btn-mini secondary" onclick="copyPrevMonthForManager()" title="把上個月的工時/獎金等複製到本月">📋 複製上個月的資料</button>
         <button class="btn-mini secondary" onclick="newMonth()" title="複製本月為新月份模板">➕ 新增月份</button>
         <button class="btn-mini primary" onclick="exportSalary()">⬇ 匯出 Salary Data.xlsx</button>
-        <button class="btn-mini danger" onclick="resetData()" title="清除所有本機編輯，恢復原始資料">↺ 還原</button>
+        <button class="btn-mini danger mgr-hide" onclick="resetData()" title="清除所有本機編輯，恢復原始資料">↺ 還原</button>
       </div>
     </div>
 
@@ -3565,18 +3568,21 @@
 
 <!-- 🛡 主管權限設定 modal (owner only) -->
 <div class="small-modal-overlay" id="mgrPermsOverlay" onclick="closeMgrPerms(event)">
-  <div class="small-modal" style="max-width:720px;" onclick="event.stopPropagation()">
+  <div class="small-modal" style="max-width:820px;width:96vw;" onclick="event.stopPropagation()">
     <div class="head" style="background:linear-gradient(135deg,#8B5CF6,#6D28D9);">
       <div class="icon-l">🛡</div>
-      <h2>主管權限設定 — 主管可看到 / 可編輯的項目</h2>
+      <h2>主管權限設定 — 可瀏覽／編輯的校區與項目</h2>
       <button class="close" onclick="closeMgrPerms()">✕</button>
     </div>
     <div class="body">
       <p style="margin:0 0 12px;color:#475569;font-size:13px;line-height:1.7;">
-        針對每個項目選擇主管的權限：<b style="color:#059669;">✏ 可編輯</b>、<b style="color:#2563EB;">👁 只能看</b>、<b style="color:#64748b;">🚫 隱藏</b>。<br>
-        <small style="color:#94a3b8;">套用到兩校所有「主管」帳號的員工資料視窗與「主管輸入」頁；老闆本身不受影響。設定會同步到雲端。</small>
+        先設定主管可以瀏覽或編輯<b>哪些校區</b>，再設定<b>哪些項目</b>：<b style="color:#059669;">✏ 可編輯</b>、<b style="color:#2563EB;">👁 只能看</b>、<b style="color:#64748b;">🚫 隱藏</b>。<br>
+        <small style="color:#94a3b8;">項目權限套用到所有「主管」帳號的員工資料視窗與「主管輸入」頁；老闆本身不受影響。設定會同步到雲端。</small>
       </p>
-      <div id="mgrPermsBody" style="max-height:56vh;overflow:auto;"></div>
+      <div style="max-height:60vh;overflow:auto;">
+        <div id="mgrCampusBody"></div>
+        <div id="mgrPermsBody"></div>
+      </div>
     </div>
     <div class="foot">
       <button class="btn-mini secondary" onclick="resetMgrPerms()">↺ 恢復預設</button>
@@ -4296,11 +4302,30 @@
     e['校區'] = TONGAN_J_IDS.includes(String(e['員工編號'] || '').trim().toUpperCase()) ? TONGAN_J : TONGAN_S;
     return true;
   }
-  // 校區下拉：老闆全部可選；主管只能選自己校區（同安主管可選 同安全部／J／S）
+  // ── 主管的校區權限（V20261220V2130）：edit 可編輯／view 只能看／hidden 不可看 ──
+  // 存在雲端 DATA.managerCampus：'1'＝從同安校區登入的所有主管；'1:manager1'＝該帳號的個別設定（優先）
+  // 沒有設定時：自己校區可編輯，其他校區不可看
+  function mgrCampusPerms(schoolId, username) {
+    const all = (typeof DATA !== 'undefined' && DATA && DATA.managerCampus) || {}, own = campusShort(schoolId);
+    const set = (username && all[schoolId + ':' + String(username).toLowerCase()]) || all[schoolId] || {};
+    return Object.fromEntries(CAMPUS_LIST.map(c => [c, ['edit', 'view', 'hidden'].includes(set[c]) ? set[c] : campusIn(c, own) ? 'edit' : 'hidden']));
+  }
+  function campusPerm(c) {
+    if (!currentUser) return 'hidden';
+    if (currentUser.role === 'owner') return 'edit';
+    if (currentUser.role !== 'manager') return campusIn(c, campusShort(currentUser.schoolId)) ? 'view' : 'hidden';   // 員工不受主管設定影響
+    return mgrCampusPerms(currentUser.schoolId, currentUser.username)[c] || 'hidden';
+  }
+  const canViewCampus = c => campusPerm(c) !== 'hidden';
+  const canEditCampus = c => campusPerm(c) === 'edit';
+  const canEditEmp = e => !!e && canEditCampus(e['校區']);
+  // 校區下拉：老闆全部可選；主管只列出可以看的校區（「全部」＝可以看的全部）
   function limitCampusSelect(sel, userCampus, isOwner) {
-    const ok = v => isOwner || v === userCampus || (v !== 'all' && campusIn(v, userCampus));
+    const seen = CAMPUS_LIST.filter(canViewCampus);
+    const ok = v => isOwner || (v === 'all' ? seen.length > 1 && !seen.every(c => campusIn(c, TONGAN))
+      : v === TONGAN ? canViewCampus(TONGAN_J) && canViewCampus(TONGAN_S) : seen.includes(v));
     [...sel.options].forEach(o => { o.hidden = o.disabled = !ok(o.value); });
-    if (!ok(sel.value)) sel.value = userCampus;
+    if (!ok(sel.value)) sel.value = ok(userCampus) ? userCampus : ok('all') ? 'all' : (seen[0] || '');
     sel.disabled = !isOwner && [...sel.options].filter(o => !o.disabled).length < 2;
   }
   const CAMPUS_PREFIX = { '同安': 'TA', '同安J校': 'TA', '同安S校': 'TA', '莊敬': 'ZJ', '美語部': 'KC' };
@@ -4761,6 +4786,7 @@
   }
 
   async function resetData() {
+    if (!currentUser || currentUser.role !== 'owner') { toast('僅老闆可以還原資料', 'error'); return; }
     await loadDriveInfo();
     if (!confirm(`確定要清除雲端資料、恢復原始資料嗎？\n會把這個檔案改回預設值：\n${driveDataText()}`)) return;
     DATA = JSON.parse(JSON.stringify(DEFAULT_DATA));
@@ -7008,15 +7034,22 @@
     }
   });
 
+  // 主管的變更紀錄：不顯示提到「不可看的校區」員工的紀錄
+  function visibleLog() {
+    if (!currentUser || currentUser.role === 'owner') return CHANGE_LOG;
+    const words = DATA.employees.filter(e => !canViewCampus(e['校區'])).flatMap(e => [e['員工編號'], e['員工姓名']]).filter(Boolean).map(String);
+    return CHANGE_LOG.filter(l => !words.some(w => String(l.text || '').includes(w)));
+  }
   function renderChangeLog() {
     const ul = $('mgrLogList');
     if (!ul) return;
-    $('mgrLogCount').textContent = CHANGE_LOG.length;
-    if (!CHANGE_LOG.length) {
+    const log = visibleLog();
+    $('mgrLogCount').textContent = log.length;
+    if (!log.length) {
       ul.innerHTML = '<li class="empty-log">尚無變更紀錄</li>';
       return;
     }
-    ul.innerHTML = CHANGE_LOG.slice(0, 40).map(l =>
+    ul.innerHTML = log.slice(0, 40).map(l =>
       `<li><span class="ts">${l.time}</span><span class="user">${l.user || '系統'}</span><span>${l.text}</span></li>`
     ).join('');
   }
@@ -8976,15 +9009,14 @@
   function renderManagerTable() {
     if (!currentUser) return;
     const month = getMgrMonth() || '11504';
-    const campus = getMgrCampus();
-    const search = getMgrSearch();
-    const userCampus = campusShort(currentUser.schoolId);
     const isOwner = currentUser.role === 'owner';
-    const effectiveCampus = isOwner || (campus !== 'all' && campusIn(campus, userCampus)) ? campus : userCampus;
+    if (!isOwner) limitCampusSelect($('mgrCampus'), campusShort(currentUser.schoolId), false);   // 老闆改權限後，同步時立即套用
+    const effectiveCampus = getMgrCampus();
+    const search = getMgrSearch();
 
     $('mgrCurMonth').textContent = month;
 
-    let emps = DATA.employees.filter(e => e['在職狀態'] === '在職');
+    let emps = DATA.employees.filter(e => e['在職狀態'] === '在職' && canViewCampus(e['校區']));
     if (effectiveCampus && effectiveCampus !== 'all') {
       emps = emps.filter(e => campusIn(e['校區'], effectiveCampus));
     }
@@ -9021,9 +9053,10 @@
       ) || {};
       const r = computeRow(emp, sal);
       const campusClass = campusStyle(emp['校區']).cls;
+      const lockCampus = !canEditEmp(emp);
 
       const inputs = visibleFields.map(f => {
-        const ro = colPerm(f.key) === 'view' ? ' disabled title="老闆設定為「只能看」" style="cursor:not-allowed;opacity:.75;"' : '';
+        const ro = lockCampus ? ' disabled title="這個校區只能看" style="cursor:not-allowed;opacity:.75;"' : colPerm(f.key) === 'view' ? ' disabled title="老闆設定為「只能看」" style="cursor:not-allowed;opacity:.75;"' : '';
         const v = sal[f.key];
         const origV = orig[f.key];
         const changed = ((v == null ? '' : v) !== (origV == null ? '' : origV)) ? ' changed' : '';
@@ -9066,7 +9099,7 @@
       return `<tr>
         <td class="name-cell">
           <div class="name">
-            <button class="mgr-edit-btn" onclick="openEditEmployee('${emp['員工編號']}')" title="檢視 / 編輯員工基本資料">✏ 編輯</button>
+            <button class="mgr-edit-btn" onclick="openEditEmployee('${emp['員工編號']}')" title="檢視 / 編輯員工基本資料">${lockCampus ? '👁 檢視' : '✏ 編輯'}</button>
             ${emp['員工姓名']}${emp['英文姓名'] ? ' <small style="color:#94a3b8">('+emp['英文姓名']+')</small>' : ''}
           </div>
           <div class="id">${emp['員工編號']} · ${emp['職位']}</div>
@@ -9091,6 +9124,7 @@
     const eid = inp.dataset.eid;
     const field = inp.dataset.field;
     const month = getMgrMonth();
+    if (!canEditEmp(findEmployee(eid))) { toast('這個校區只能看，不能修改', 'error'); renderManagerTable(); return; }
     if (!month) { console.warn('[mgr] no month selected'); return; }
     const sal = ensureSalaryRecord(eid, month);
 
@@ -9342,6 +9376,9 @@
         $('dbRole').className = 'u-role ' + r;
       }
       users[_editingAcctIdx] = { username: u, password: p, role: r, fullName: n, email: m };
+      // 帳號改名：個別校區權限跟著複製到新帳號（舊名保留，其他電腦可能仍用舊帳號登入）
+      const mc = DATA.managerCampus || {}, oldKey = schoolId + ':' + old.username.toLowerCase(), newKey = schoolId + ':' + u.toLowerCase();
+      if (oldKey !== newKey && mc[oldKey]) { mc[newKey] = { ...mc[oldKey] }; persistData(); }
       appendLog({
         time: nowTimestamp(),
         user: currentUser.fullName,
@@ -9575,10 +9612,10 @@
 
   function computeDashStats(month, campus) {
     const active = DATA.employees.filter(e =>
-      e['在職狀態'] === '在職' && campusIn(e['校區'], campus)
+      e['在職狀態'] === '在職' && campusIn(e['校區'], campus) && canViewCampus(e['校區'])
     );
     const resigned = DATA.employees.filter(e =>
-      e['在職狀態'] !== '在職' && campusIn(e['校區'], campus)
+      e['在職狀態'] !== '在職' && campusIn(e['校區'], campus) && canViewCampus(e['校區'])
     );
     let totalGross = 0, totalNet = 0, totalBonus = 0, totalDeduct = 0, totalAllow = 0, totalBase = 0;
     let totalOT = 0, totalLeave = 0, totalLate = 0;
@@ -9667,6 +9704,8 @@
   function renderDashboard() {
     if (!currentUser) return;
     const month = $('dashMonth') ? $('dashMonth').value : '';
+    if ($('dashCampus')) limitCampusSelect($('dashCampus'), campusShort(currentUser.schoolId), currentUser.role === 'owner');
+    applyBackupCampus();
     const campus = $('dashCampus') ? $('dashCampus').value : 'all';
     if (!month) return;
 
@@ -9786,11 +9825,11 @@
     const cmpTable = $('campusCompare');
     cmpTable.querySelector('tbody').innerHTML = cmpRows.map(r => `<tr>
       <td>${r[0]}</td>
-      ${r.slice(1).map(v => `<td class="num">${typeof v === 'number' ? fmtNT(v) : v}</td>`).join('')}
+      ${r.slice(1).map((v, i) => `<td class="num">${CAMPUS_LIST[i] && !canViewCampus(CAMPUS_LIST[i]) ? '—' : typeof v === 'number' ? fmtNT(v) : v}</td>`).join('')}
     </tr>`).join('');
     cmpTable.querySelector('tfoot').innerHTML = `<tr>
       <td>總薪資負擔</td>
-      ${bc.map(x => `<td>${fmtNT(x.gross)}</td>`).join('')}
+      ${bc.map((x, i) => `<td>${canViewCampus(CAMPUS_LIST[i]) ? fmtNT(x.gross) : '—'}</td>`).join('')}
       <td>${fmtNT(stats.totalGross)}</td>
     </tr>`;
 
@@ -9833,7 +9872,7 @@
     }
     // Specific-teacher selector for backup
     const empSel = $('bkEmpSel');
-    const emps = DATA.employees.slice()
+    const emps = DATA.employees.filter(e => canViewCampus(e['校區']))
       .sort((a, b) => String(a['員工編號']).localeCompare(String(b['員工編號'])));
     if (empSel) {
       empSel.innerHTML = '<option value="">— 請選擇老師 —</option>' +
@@ -9872,6 +9911,15 @@
     updateBackupFilenameHint();
   }
 
+  // 主管只看得到有權限的校區備份卡片與全選按鈕
+  function applyBackupCampus() {
+    document.querySelectorAll('.backup-col button[onclick^="doBackup(\'"]').forEach(b => {
+      const c = b.getAttribute('onclick').split("'")[1];
+      if (c !== 'both') b.closest('.backup-col').style.display = canViewCampus(c) ? '' : 'none';
+    });
+    CAMPUS_LIST.forEach(c => { const b = document.querySelector(`button[onclick="bkMultiSelect('${c}')"]`); if (b) b.style.display = canViewCampus(c) ? '' : 'none'; });
+    document.querySelectorAll('.mgr-hide').forEach(b => { b.style.display = currentUser && currentUser.role === 'owner' ? '' : 'none'; });
+  }
   function getBackupPeriod() {
     const type = $('bkPeriodType') ? $('bkPeriodType').value : 'full';
     if (type === 'year')  return { type, value: $('bkYear').value, label: $('bkYear').value + '年' };
@@ -10075,7 +10123,8 @@
       isEmpScope ? e['員工編號'] === targetEid :
       isMultiEmpScope ? targetEidSet.has(e['員工編號']) :
       campusIn(e['校區'], campusScope);
-    const filteredEmps = DATA.employees.filter(empFilter);
+    const filteredEmps = DATA.employees.filter(e => empFilter(e) && canViewCampus(e['校區']));
+    if (!filteredEmps.length) { toast('沒有可以備份的員工（請確認校區權限）', 'error'); return; }
     const empIds = new Set(filteredEmps.map(e => e['員工編號']));
 
     const filteredSals = DATA.salary.filter(s => {
@@ -10605,6 +10654,7 @@
   function openEditEmployee(eid) {
     const emp = findEmployee(eid);
     if (!emp) { toast('找不到員工', 'error'); return; }
+    if (currentUser && currentUser.role === 'manager' && !canViewCampus(emp['校區'])) { toast('您沒有瀏覽這個校區的權限', 'error'); return; }
     _editingEid = eid;
     _itemizerStaged = {};
     Object.keys(ITEMIZER_META).forEach(k => {
@@ -10649,7 +10699,7 @@
     let emps = DATA.employees.filter(e => e['在職狀態'] === '在職');
     // Respect owner's current campus filter if narrower
     const campus = $('ownCampus') && $('ownCampus').value;
-    emps = emps.filter(e => campusIn(e['校區'], campus));
+    emps = emps.filter(e => campusIn(e['校區'], campus) && canViewCampus(e['校區']));
     return emps.slice().sort((a, b) => String(a['員工編號']).localeCompare(String(b['員工編號'])));
   }
   function navDrawerEmp(dir) {
@@ -10832,8 +10882,44 @@
       html += '</div>';
     });
     $('mgrPermsBody').innerHTML = html;
+    renderMgrCampus(DATA.managerCampus || {});
     $('mgrPermsOverlay').classList.add('show');
   }
+  // 校區權限表：每個登入校區一列（所有主管），下面列出各主管帳號，可勾「個別設定」
+  function renderMgrCampus(saved) {
+    const esc = bulkEmpEsc, rows = [];
+    ['1', '2', '3'].forEach(sid => {
+      const school = CREDENTIALS[sid]; if (!school) return;
+      rows.push({ key: sid, sid, name: `${campusFull(campusShort(sid))}・所有主管`, head: true });
+      const accts = new Map((school.users || []).filter(u => u.role === 'manager').map(u => [String(u.username).toLowerCase(), u.fullName || '']));
+      Object.keys(saved).filter(k => k.startsWith(sid + ':')).forEach(k => { const u = k.slice(sid.length + 1); if (!accts.has(u)) accts.set(u, '其他電腦的帳號'); });
+      accts.forEach((name, u) => rows.push({ key: sid + ':' + u, sid, u, name: `${u}${name ? `（${name}）` : ''}` }));
+    });
+    const permsOf = r => {   // 沒有個別設定 → 顯示該校區主管的設定
+      const set = saved[r.key] || saved[r.sid] || {}, own = campusShort(r.sid);
+      return CAMPUS_LIST.map(c => set[c] || (campusIn(c, own) ? 'edit' : 'hidden'));
+    };
+    $('mgrCampusBody').innerHTML = `<div class="mp-group">
+      <div class="mp-group-h"><b>🏫 可瀏覽／編輯的校區</b><span style="font-size:12px;color:#6D28D9;">同時限制總覽、主管輸入、匯出與備份</span></div>
+      <div style="overflow:auto;"><table class="imp-tbl" id="mgrCampusTbl"><thead><tr><th>主管</th><th>個別<br>設定</th>${CAMPUS_LIST.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>
+      ${rows.map(r => { const on = r.head || !!saved[r.key], p = permsOf(r); return `<tr data-mc="${esc(r.key)}" data-sid="${r.sid}"${r.head ? ' style="background:#F5F3FF;"' : ''}>
+        <td>${r.head ? `<b>${esc(r.name)}</b>` : `<span style="padding-left:14px;">└ ${esc(r.name)}</span>`}</td>
+        <td style="text-align:center;">${r.head ? '—' : `<input type="checkbox" data-mc-own ${on ? 'checked' : ''} aria-label="${esc(r.name)} 個別設定">`}</td>
+        ${CAMPUS_LIST.map((c, i) => `<td><select data-mc-c="${c}" ${on ? '' : 'disabled'} aria-label="${esc(r.name)} ${c}">${[['edit', '✏ 可編輯'], ['view', '👁 只能看'], ['hidden', '🚫 不可看']].map(([v, t]) => `<option value="${v}"${p[i] === v ? ' selected' : ''}>${t}</option>`).join('')}</select></td>`).join('')}</tr>`; }).join('')}
+      </tbody></table></div></div>`;
+  }
+  function readMgrCampus() {
+    const out = {};
+    document.querySelectorAll('#mgrCampusTbl tr[data-mc]').forEach(tr => {
+      const own = tr.querySelector('[data-mc-own]');
+      if (own && !own.checked) return;
+      out[tr.dataset.mc] = Object.fromEntries([...tr.querySelectorAll('[data-mc-c]')].map(x => [x.dataset.mcC, x.value]));
+    });
+    return out;
+  }
+  // 勾選個別設定，或改了「所有主管」那列 → 重畫，讓沒有個別設定的帳號跟著顯示
+  if ($('mgrCampusBody')) $('mgrCampusBody').addEventListener('change', () => renderMgrCampus(readMgrCampus()));
+
   function closeMgrPerms(e) {
     if (e && e.target !== e.currentTarget) return;
     $('mgrPermsOverlay').classList.remove('show');
@@ -10850,6 +10936,7 @@
       const r = document.querySelector(`#mgrPermsBody input[name="mp_${k}"][value="${DEFAULT_MGR_PERMS[k]}"]`);
       if (r) r.checked = true;
     }));
+    renderMgrCampus({});
     toast('已恢復預設（尚未儲存）', 'success');
   }
   function saveMgrPerms() {
@@ -10861,8 +10948,17 @@
       perms[k] = v;
       if (v === 'edit') nEdit++; else if (v === 'view') nView++; else nHidden++;
     }));
+    const campus = readMgrCampus();
+    const none = Object.keys(campus).find(k => Object.values(campus[k]).every(v => v === 'hidden'));
+    if (none) { toast(`「${none.includes(':') ? none.split(':')[1] : campusFull(campusShort(none)) + '・所有主管'}」至少要有一個可以看的校區`, 'error'); return; }
+    const before = JSON.stringify(DATA.managerCampus || {});
     DATA.managerPerms = perms;
+    DATA.managerCampus = campus;
     persistData();
+    if (JSON.stringify(campus) !== before) appendLog({
+      time: nowTimestamp(), user: currentUser.fullName,
+      text: '更新主管校區權限：' + Object.entries(campus).map(([k, p]) => `${k.includes(':') ? campusShort(k.split(':')[0]) + ' ' + k.split(':')[1] : campusShort(k) + '主管'}（${CAMPUS_LIST.filter(c => p[c] !== 'hidden').map(c => c + (p[c] === 'edit' ? '可編輯' : '只能看')).join('、')}）`).join('；')
+    });
     appendLog({
       time: nowTimestamp(),
       user: currentUser.fullName,
@@ -10921,6 +11017,7 @@
       toast('員工只能檢視，無編輯權限', 'error');
       return;
     }
+    if (!_drawerEditMode && _editingEid && !canEditEmp(findEmployee(_editingEid))) { toast('這個校區只能看，不能修改', 'error'); return; }
     _drawerEditMode = !_drawerEditMode;
     // Re-render form so structural fields (底薪/年資/主管津貼) show/hide based on new mode
     const emp = findEmployee(_editingEid);
@@ -10976,7 +11073,7 @@
     // Edit-toggle button itself: text + style switch
     const tog = $('drawerEditToggle');
     if (tog) {
-      if (isEmployee) {
+      if (isEmployee || (_editingEid && !canEditEmp(findEmployee(_editingEid)))) {
         tog.style.display = 'none';
       } else {
         tog.style.display = '';
@@ -11541,7 +11638,7 @@
   function handleDrawerMonthlyEdit(e) {
     const inp = e.target;
     if (!inp || !inp.dataset || !inp.dataset.salKey) return;
-    if (!_editingEid || !_drawerMonth) return;
+    if (!_editingEid || !_drawerMonth || !canEditEmp(findEmployee(_editingEid))) return;
     const field = inp.dataset.salKey;
     const sal = ensureSalaryRecord(_editingEid, _drawerMonth);
     if (inp.tagName === 'TEXTAREA' || inp.tagName === 'SELECT') {
@@ -12094,6 +12191,8 @@
     // Defense: managers cannot modify structural fields — revert any tampered changes
     if (currentUser && currentUser.role === 'manager' && _editingEid) {
       const orig = DATA.employees.find(e => e['員工編號'] === _editingEid);
+      if (!canEditEmp(orig)) { toast('這個校區只能看，不能修改', 'error'); return; }
+      if (getMgrPerm('校區') === 'edit' && !canEditCampus(form['校區'])) { toast(`您沒有編輯${form['校區']}的權限，不能把員工移過去`, 'error'); return; }
       if (orig) {
         Object.keys(form).forEach(k => {
           if (getMgrPerm(k) !== 'edit') form[k] = orig[k];   // 老闆未開放編輯 → 保留原值
@@ -12480,10 +12579,10 @@
     const prevMonth = decrMonth(targetMonth);
 
     // Find all employees in scope
-    const userCampus = campusShort(currentUser.schoolId);
     const isOwner = currentUser.role === 'owner';
     let emps = DATA.employees.filter(e => e['在職狀態'] === '在職');
-    if (!isOwner) emps = emps.filter(e => campusIn(e['校區'], userCampus));
+    if (!isOwner) emps = emps.filter(canEditEmp);
+    if (!emps.length) { toast('沒有可以編輯的校區', 'error'); return; }
 
     // Check if prev month data exists
     const prevExists = DATA.salary.some(s => String(s['月份']) === prevMonth);
@@ -12494,7 +12593,7 @@
 
     if (!confirm(
       `將「${prevMonth} 月」的薪資資料複製到「${targetMonth} 月」？\n\n` +
-      `範圍：${emps.length} 名在職員工（${isOwner ? '全部' : campusShortLabel(userCampus)}）\n` +
+      `範圍：${emps.length} 名在職員工（${isOwner ? '全部' : CAMPUS_LIST.filter(canEditCampus).join('、')}）\n` +
       `會覆蓋：上班時數、加班時數、請假、遲到、獎金、扣款、備註\n` +
       `不影響：員工資料 / 底薪 / 津貼設定 / 勞健保\n\n` +
       `複製後寫入：\n${driveDataText()}`
@@ -12580,7 +12679,7 @@
 
     const rows = [headers];
     // Sort by month, then by employee ID
-    const sorted = DATA.salary.slice().sort((a, b) => {
+    const sorted = DATA.salary.filter(s => canViewCampus((findEmployee(s['員工編號']) || {})['校區'])).sort((a, b) => {
       const m = String(a['月份']).localeCompare(String(b['月份']));
       if (m) return m;
       return String(a['員工編號']).localeCompare(String(b['員工編號']));
@@ -12697,6 +12796,14 @@
   // ── 版本與修改記錄 ──────────────────────────────────────────────
   // 每次修改系統：在陣列「最上面」新增一筆。版本格式 VyyyymmddVhhmm（例：V20261009V2100 = 2026/10/09 21:00）
   const APP_CHANGELOG = [
+    {
+      version: 'V20261220V2130', date: '2026-12-20 21:30',
+      changes: [
+        '🛡 主管權限設定新增「可瀏覽／編輯的校區」：每個校區可設為可編輯、只能看、不可看；可套用到該校所有主管，或替單一帳號個別設定',
+        '主管的總覽、主管輸入、員工資料、複製上月、匯出、備份與變更紀錄都依校區權限顯示（原本總覽與匯出會看到全部校區）',
+        '「還原」（清除雲端資料）改為只有老闆可以使用'
+      ]
+    },
     {
       version: 'V20261220V2030', date: '2026-12-20 20:30',
       changes: [
@@ -13369,7 +13476,7 @@
     if (typeof _editingEid !== 'undefined' && _editingEid && findEmployee(_editingEid)) return _editingEid;
     const ps = $('psEmp'); if (ps && ps.value && findEmployee(ps.value)) return ps.value;
     const campus = (typeof campusShort === 'function' && currentUser) ? campusShort(currentUser.schoolId) : '';
-    const e = DATA.employees.find(x => x['在職狀態'] === '在職' && campusIn(x['校區'], campus)) || DATA.employees[0];
+    const e = DATA.employees.find(x => x['在職狀態'] === '在職' && campusIn(x['校區'], campus) && canViewCampus(x['校區'])) || DATA.employees.find(x => canViewCampus(x['校區']));
     return e && e['員工編號'];
   }
   window.vmGo = function (id, i) {
