@@ -66,6 +66,7 @@ tbody tr:hover td { background:#EEF2FF; }
   font-size:12px; font-weight:700;
 }
 .campus-chip.ta { background:#DBEAFE; color:#1E40AF; }
+.campus-chip.ts { background:#CCFBF1; color:#0F766E; }
 .campus-chip.zj { background:#FFF1E5; color:#B45309; }
 .pos-chip {
   display:inline-block; padding:2px 8px; border-radius:5px;
@@ -124,7 +125,9 @@ footer.note {
       <input type="text" id="search" placeholder="🔎 搜尋姓名 / 英文名 / 編號…" autofocus>
       <select id="campus">
         <option value="all">全部校區</option>
-        <option value="同安">🏫 同安校</option>
+        <option value="同安">🏫 同安全部（J＋S）</option>
+        <option value="同安J校">🏫 同安J校</option>
+        <option value="同安S校">🏫 同安S校</option>
         <option value="莊敬">🎓 莊敬校</option>
       </select>
       <select id="status">
@@ -179,7 +182,7 @@ function render() {
   const cam = $('campus').value;
   const stat = $('status').value;
   let list = EMPLOYEES.slice();
-  if (cam !== 'all') list = list.filter(e => e['校區'] === cam);
+  if (cam !== 'all') list = list.filter(e => e['校區'] === cam || (cam === '同安' && /^同安/.test(String(e['校區'] || ''))));
   if (stat === 'active')   list = list.filter(e => e['在職狀態'] === '在職');
   if (stat === 'leave')    list = list.filter(e => e['在職狀態'] === '留職停薪');
   if (stat === 'resigned') list = list.filter(e => e['在職狀態'] !== '在職' && e['在職狀態'] !== '留職停薪');
@@ -200,7 +203,7 @@ function render() {
   }
   let html = '<table><thead><tr><th>校區</th><th>員工編號</th><th>姓名</th><th>英文名</th><th>職位</th><th>在職狀態</th></tr></thead><tbody>';
   for (const e of list) {
-    const ccls = e['校區'] === '同安' ? 'ta' : 'zj';
+    const ccls = e['校區'] === '同安S校' ? 'ts' : /^同安/.test(String(e['校區'] || '')) ? 'ta' : 'zj';
     const pcls = (e['職位']||'').replace(/\s+/g,'');
     html += `<tr>
       <td><span class="campus-chip ${ccls}">${e['校區']||'—'}</span></td>

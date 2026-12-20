@@ -3,6 +3,13 @@
 版本格式：`VyyyymmddVhhmm`（例：V20261009V2100 = 2026/10/09 21:00）
 每次修改：在最上面新增一筆，並同步更新 index.html 的 `APP_CHANGELOG` 與 Code.gs 的 `BACKEND_CHANGELOG`。
 
+## V20261220V1800（2026-12-20 18:00）
+- 🏫 同安拆為「同安J校」「同安S校」（CAMPUS_LIST）；'同安' 保留為篩選範圍，代表 J＋S（campusIn）
+- 載入時 splitTongan() 把校區「同安」轉成 J／S（TONGAN_J_IDS 歸 J 校，其餘歸 S 校），轉換前備份「同安拆校前備份_時間.json」，備份失敗不寫回雲端；之後手動改校區不會被改回
+- 登入入口、帳號、員工編號（TA…）不變；同安主管可看 J＋S 或只篩一校（limitCampusSelect）
+- 資料匯入／批次新增：校區可寫 同安J校、J校、同安S校、S校；只寫「同安」時既有員工不變
+- 同步 Employee_Number.html、Employee_Salary_View.html、HireDate_Migrate.html；Code.gs 不需改
+
 ## V20261220V1600（2026-12-20 16:00）
 - 📥 資料匯入改為四步驟精靈：上傳（拖放／選檔／貼上）→ 欄位對應 → 預覽與修改 → 確認匯入
 - 欄位對應目標：現有變數（dataImpFieldDefs）、其他津貼明細項目、月份、當月實發全勤獎金、只核對（津貼合計、加班費、請假扣款…）、略過；建議規則在 DATA_IMP_SUGGEST

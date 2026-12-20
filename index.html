@@ -1097,6 +1097,7 @@
     border-radius: 999px; font-size: 11px; font-weight: 600;
   }
   .mgr-table .campus-chip.ta { background: #DBEAFE; color: #1E40AF; }
+  .mgr-table .campus-chip.ts { background: #CCFBF1; color: #0F766E; }
   .mgr-table .campus-chip.zj { background: #FFF1E5; color: #B45309; }
   .mgr-table .campus-chip.kc { background: #F3E8FF; color: #6B21A8; }
 
@@ -1949,6 +1950,7 @@
   }
   .backup-col.both { border-top-color: #8B5CF6; }
   .backup-col.ta   { border-top-color: #4472C4; }
+  .backup-col.ts   { border-top-color: #14B8A6; }
   .backup-col.zj   { border-top-color: #F4A340; }
   .backup-col.kc   { border-top-color: #6D28D9; }
   .backup-col h4 {
@@ -2263,7 +2265,7 @@
         </div>
       </div>
       <div class="body">
-        <p>進入同安校區之薪資管理後台，輸入工時、計算薪資、產生薪資條。</p>
+        <p>進入同安校區（J校、S校）之薪資管理後台，輸入工時、計算薪資、產生薪資條。</p>
         <p>請使用主管或老闆帳號登入。</p>
       </div>
       <div class="emp-lookup">
@@ -2373,7 +2375,9 @@
         <label>校區 Campus</label>
         <select id="dashCampus">
           <option value="all">全部 / All</option>
-          <option value="同安">同安校區</option>
+          <option value="同安">同安全部（J＋S）</option>
+          <option value="同安J校">同安J校</option>
+          <option value="同安S校">同安S校</option>
           <option value="莊敬">莊敬校區</option>
           <option value="美語部">美語部</option>
         </select>
@@ -2450,7 +2454,7 @@
         <h3>📋 校區比較 <span class="badge">本月</span></h3>
         <table class="compare-table" id="campusCompare">
           <thead>
-            <tr><th>項目</th><th>同安</th><th>莊敬</th><th>美語部</th><th>合計</th></tr>
+            <tr><th>項目</th><th>同安J校</th><th>同安S校</th><th>莊敬</th><th>美語部</th><th>合計</th></tr>
           </thead>
           <tbody></tbody>
           <tfoot></tfoot>
@@ -2493,7 +2497,7 @@
         <!-- 同安 + 莊敬 -->
         <div class="backup-col both">
           <h4>🏫🎓🏰 全部校區合併</h4>
-          <div class="meta">三校全部資料於同一份檔案</div>
+          <div class="meta">全部校區資料於同一份檔案</div>
           <div class="btn-stack">
             <button class="backup-btn local" onclick="doBackup('both','local')">
               <span class="ico">💾</span>
@@ -2503,12 +2507,25 @@
           </div>
         </div>
 
-        <!-- 同安校 -->
+        <!-- 同安J校 -->
         <div class="backup-col ta">
-          <h4>🏫 同安校</h4>
+          <h4>🏫 同安J校</h4>
           <div class="meta" id="bkTaCount">— 名員工</div>
           <div class="btn-stack">
-            <button class="backup-btn local" onclick="doBackup('同安','local')">
+            <button class="backup-btn local" onclick="doBackup('同安J校','local')">
+              <span class="ico">💾</span>
+              <span class="lbl">備份到本地</span>
+              <span class="arrow">↓</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 同安S校 -->
+        <div class="backup-col ts">
+          <h4>🏫 同安S校</h4>
+          <div class="meta" id="bkTsCount">— 名員工</div>
+          <div class="btn-stack">
+            <button class="backup-btn local" onclick="doBackup('同安S校','local')">
               <span class="ico">💾</span>
               <span class="lbl">備份到本地</span>
               <span class="arrow">↓</span>
@@ -2565,7 +2582,8 @@
         <div class="meta">勾選多位老師，一次匯出他們全部的薪資資料</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
           <button class="btn-mini secondary" onclick="bkMultiSelect('all')" style="background:#E0E7FF;color:#3730A3;">✓ 全選</button>
-          <button class="btn-mini secondary" onclick="bkMultiSelect('同安')" style="background:#DBEAFE;color:#1E40AF;">🏫 同安全選</button>
+          <button class="btn-mini secondary" onclick="bkMultiSelect('同安J校')" style="background:#DBEAFE;color:#1E40AF;">🏫 同安J校全選</button>
+          <button class="btn-mini secondary" onclick="bkMultiSelect('同安S校')" style="background:#CCFBF1;color:#0F766E;">🏫 同安S校全選</button>
           <button class="btn-mini secondary" onclick="bkMultiSelect('莊敬')" style="background:#FFF1E5;color:#B45309;">🎓 莊敬全選</button>
           <button class="btn-mini secondary" onclick="bkMultiSelect('美語部')" style="background:#F3E8FF;color:#6B21A8;">🏰 美語部全選</button>
           <button class="btn-mini secondary" onclick="bkMultiSelect('active')" style="background:#DCFCE7;color:#166534;">✓ 在職全選</button>
@@ -2723,7 +2741,9 @@
           <label>校區</label>
           <select id="delCampus">
             <option value="both">全部校區</option>
-            <option value="同安">只限同安校區</option>
+            <option value="同安">只限同安（J＋S）</option>
+            <option value="同安J校">只限同安J校</option>
+            <option value="同安S校">只限同安S校</option>
             <option value="莊敬">只限莊敬校區</option>
             <option value="美語部">只限美語部</option>
           </select>
@@ -2788,7 +2808,9 @@
           <label>校區範圍</label>
           <select id="clearBonusScopeCampus">
             <option value="both">全部校區</option>
-            <option value="同安">只清同安校區</option>
+            <option value="同安">只清同安（J＋S）</option>
+            <option value="同安J校">只清同安J校</option>
+            <option value="同安S校">只清同安S校</option>
             <option value="莊敬">只清莊敬校區</option>
             <option value="美語部">只清美語部</option>
           </select>
@@ -3000,7 +3022,7 @@
                   <option value="all">全部欄位</option>
                 </select></div>
               <div class="field" style="margin:0;"><label>範本員工</label>
-                <select id="dataImpCampus"><option value="all">全部在職員工</option><option value="同安">同安</option><option value="莊敬">莊敬</option><option value="美語部">美語部</option></select></div>
+                <select id="dataImpCampus"><option value="all">全部在職員工</option><option value="同安">同安（J＋S）</option><option value="同安J校">同安J校</option><option value="同安S校">同安S校</option><option value="莊敬">莊敬</option><option value="美語部">美語部</option></select></div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button class="btn-mini secondary" onclick="downloadDataImportTemplate('xlsx')">⬇ Excel 範本</button>
                 <button class="btn-mini secondary" onclick="downloadDataImportTemplate('csv')">⬇ CSV</button>
@@ -3040,7 +3062,7 @@
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
           <div class="field"><label>預設校區（檔案沒填時）</label>
-            <select id="bulkEmpCampus"><option value="同安">同安</option><option value="莊敬">莊敬</option><option value="美語部">美語部</option></select></div>
+            <select id="bulkEmpCampus"><option value="同安J校">同安J校</option><option value="同安S校">同安S校</option><option value="莊敬">莊敬</option><option value="美語部">美語部</option></select></div>
           <div class="field"><label>預設職位（檔案沒填時）</label>
             <select id="bulkEmpPos"><option>老師</option><option>主任</option><option>組長</option><option>行政</option><option>兼職美語</option><option>其他</option></select></div>
           <div class="field"><label>預設到職日（檔案沒填時）</label>
@@ -3052,7 +3074,7 @@
         </div>
         <div class="field">
           <label>或直接貼上文字（可從 Excel 複製貼上）</label>
-          <textarea id="bulkEmpText" rows="6" oninput="if (this.value.trim()) document.getElementById('bulkEmpFile').value = ''" placeholder="員工姓名,英文姓名,校區,職位,到職日,身份證字號,底薪&#10;王小明,Tom,同安,老師,2026-11-01,A123456789,29500&#10;李小華,,莊敬,行政,2026/11/01,B223456789," style="width:100%;padding:10px 12px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:13px;font-family:'Courier New',monospace;background:#f8fafc;resize:vertical;"></textarea>
+          <textarea id="bulkEmpText" rows="6" oninput="if (this.value.trim()) document.getElementById('bulkEmpFile').value = ''" placeholder="員工姓名,英文姓名,校區,職位,到職日,身份證字號,底薪&#10;王小明,Tom,同安J校,老師,2026-11-01,A123456789,29500&#10;李小華,,莊敬,行政,2026/11/01,B223456789," style="width:100%;padding:10px 12px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:13px;font-family:'Courier New',monospace;background:#f8fafc;resize:vertical;"></textarea>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
           <button class="btn-mini primary" onclick="parseBulkEmp()" style="background:linear-gradient(135deg,#10B981,#047857);">🔍 解析並預覽</button>
@@ -3091,7 +3113,7 @@
           <div class="field" style="margin:0;"><label>備份檔（.json / .xlsx）</label>
             <input type="file" id="recallFile" accept=".json,.xlsx,.xls"></div>
           <div class="field" style="margin:0;"><label>叫回校區</label>
-            <select id="recallCampus"><option value="莊敬">莊敬</option><option value="同安">同安</option><option value="美語部">美語部</option></select></div>
+            <select id="recallCampus"><option value="莊敬">莊敬</option><option value="同安">同安（J＋S）</option><option value="同安J校">同安J校</option><option value="同安S校">同安S校</option><option value="美語部">美語部</option></select></div>
         </div>
         <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:10px;cursor:pointer;">
           <input type="checkbox" id="recallOverwrite"> 覆蓋目前已存在的同編號員工資料與同月份薪資紀錄（不勾＝只補回缺少的）
@@ -3134,7 +3156,7 @@
         </div>
         <div class="field">
           <label>或直接貼上文字（可從 Excel 複製貼上）</label>
-          <textarea id="bulkMailText" rows="5" oninput="if (this.value.trim()) document.getElementById('bulkMailFile').value = ''" placeholder="員工姓名,校區,Email&#10;王小明,同安,tom@example.com&#10;Summer游晏慈,莊敬,summer@example.com" style="width:100%;padding:10px 12px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:13px;font-family:'Courier New',monospace;background:#f8fafc;resize:vertical;"></textarea>
+          <textarea id="bulkMailText" rows="5" oninput="if (this.value.trim()) document.getElementById('bulkMailFile').value = ''" placeholder="員工姓名,校區,Email&#10;王小明,同安J校,tom@example.com&#10;Summer游晏慈,莊敬,summer@example.com" style="width:100%;padding:10px 12px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:13px;font-family:'Courier New',monospace;background:#f8fafc;resize:vertical;"></textarea>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
           <button class="btn-mini primary" onclick="parseBulkMail()" style="background:linear-gradient(135deg,#0EA5E9,#0369A1);">🔍 解析並預覽</button>
@@ -3162,7 +3184,9 @@
         <label>校區 Campus</label>
         <select id="mgrCampus">
           <option value="all">全部 / All</option>
-          <option value="同安">同安校區</option>
+          <option value="同安">同安全部（J＋S）</option>
+          <option value="同安J校">同安J校</option>
+          <option value="同安S校">同安S校</option>
           <option value="莊敬">莊敬校區</option>
           <option value="美語部">美語部</option>
         </select>
@@ -3220,7 +3244,9 @@
         <label>校區 Campus</label>
         <select id="ownCampus">
           <option value="all">全部 / All</option>
-          <option value="同安">同安校區</option>
+          <option value="同安">同安全部（J＋S）</option>
+          <option value="同安J校">同安J校</option>
+          <option value="同安S校">同安S校</option>
           <option value="莊敬">莊敬校區</option>
           <option value="美語部">美語部</option>
         </select>
@@ -3288,7 +3314,9 @@
         <label>校區篩選 Campus</label>
         <select id="psCampus">
           <option value="all">全部 / All</option>
-          <option value="同安">同安校區</option>
+          <option value="同安">同安全部（J＋S）</option>
+          <option value="同安J校">同安J校</option>
+          <option value="同安S校">同安S校</option>
           <option value="莊敬">莊敬校區</option>
           <option value="美語部">美語部</option>
         </select>
@@ -3692,9 +3720,17 @@
         月份：<b id="psSumMonth">—</b>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px;">
-        <button class="btn-mini primary" onclick="exportPayslipSummary('同安')"
+        <button class="btn-mini primary" onclick="exportPayslipSummary('同安J校')"
           style="padding:14px;text-align:left;background:linear-gradient(135deg,#4F8BCC,#2E5984);">
-          🏫 <b>同安校</b> · 僅同安校區員工
+          🏫 <b>同安J校</b> · 僅同安J校員工
+        </button>
+        <button class="btn-mini primary" onclick="exportPayslipSummary('同安S校')"
+          style="padding:14px;text-align:left;background:linear-gradient(135deg,#14B8A6,#0F766E);">
+          🏫 <b>同安S校</b> · 僅同安S校員工
+        </button>
+        <button class="btn-mini primary" onclick="exportPayslipSummary('同安')"
+          style="padding:14px;text-align:left;background:linear-gradient(135deg,#64748B,#334155);">
+          🏫 <b>同安全部</b> · J校＋S校合併
         </button>
         <button class="btn-mini primary" onclick="exportPayslipSummary('莊敬')"
           style="padding:14px;text-align:left;background:linear-gradient(135deg,#F4A340,#E07B00);">
@@ -3774,7 +3810,7 @@
       <div class="mail-ctrls">
         <label>月份 <select id="mailMonth"></select></label>
         <label>校區 <select id="mailCampus">
-          <option value="all">全部</option><option value="同安">同安</option><option value="莊敬">莊敬</option><option value="美語部">美語部</option>
+          <option value="all">全部</option><option value="同安">同安（J＋S）</option><option value="同安J校">同安J校</option><option value="同安S校">同安S校</option><option value="莊敬">莊敬</option><option value="美語部">美語部</option>
         </select></label>
         <button type="button" class="btn-mini secondary" onclick="mailSelect('unsent')">✓ 選未寄出</button>
         <button type="button" class="btn-mini secondary" onclick="mailSelect('all')">✓ 全選</button>
@@ -4047,7 +4083,7 @@
           const schoolCampus = campusShort(currentSchool);
           const empHit = DATA.employees.find(e =>
             e['在職狀態'] === '在職' &&
-            e['校區'] === schoolCampus &&
+            campusIn(e['校區'], schoolCampus) &&
             String(e['登入帳號'] || '').toLowerCase() === u.toLowerCase() &&
             // 密碼改用身份證字號後，英文字母大小寫不分（跟 Employee_Salary_View.html 的比對邏輯一致）
             String(e['登入密碼'] || '').toLowerCase() === p.toLowerCase()
@@ -4302,17 +4338,36 @@
   // 🏰 美語部（第三校區）與兼職美語
   // ==========================================================================
   const KC_CAMPUS = '美語部';
-  const CAMPUS_LIST = ['同安', '莊敬', '美語部'];
-  const CAMPUS_PREFIX = { '同安': 'TA', '莊敬': 'ZJ', '美語部': 'KC' };
+  const CAMPUS_LIST = ['同安J校', '同安S校', '莊敬', '美語部'];
+  // 同安拆為 J 校、S 校（V20261220V1800）。'同安' 仍可當篩選範圍使用，代表 J＋S
+  const TONGAN = '同安', TONGAN_J = '同安J校', TONGAN_S = '同安S校';
+  const TONGAN_J_IDS = ['TA001', 'TA002', 'TA003', 'TA004', 'TA005', 'TA020', 'TA023'];   // 拆分當時歸 J 校的員工，其餘歸 S 校
+  // 員工校區是否在範圍內：all／both＝全部；同安＝J＋S；其他需完全相同
+  const campusIn = (c, scope) => !scope || scope === 'all' || scope === 'both' || c === scope || (scope === TONGAN && /^同安/.test(String(c || '')));
+  // 舊資料「同安」→ J 校／S 校；只處理還沒拆分的，之後在員工資料改校區不會被改回來
+  function splitTongan(e) {
+    if (!e || !['同安', '林口校'].includes(String(e['校區'] || '').trim())) return false;
+    e['校區'] = TONGAN_J_IDS.includes(String(e['員工編號'] || '').trim().toUpperCase()) ? TONGAN_J : TONGAN_S;
+    return true;
+  }
+  // 校區下拉：老闆全部可選；主管只能選自己校區（同安主管可選 同安全部／J／S）
+  function limitCampusSelect(sel, userCampus, isOwner) {
+    const ok = v => isOwner || v === userCampus || (v !== 'all' && campusIn(v, userCampus));
+    [...sel.options].forEach(o => { o.hidden = o.disabled = !ok(o.value); });
+    if (!ok(sel.value)) sel.value = userCampus;
+    sel.disabled = !isOwner && [...sel.options].filter(o => !o.disabled).length < 2;
+  }
+  const CAMPUS_PREFIX = { '同安': 'TA', '同安J校': 'TA', '同安S校': 'TA', '莊敬': 'ZJ', '美語部': 'KC' };
   const CAMPUS_STYLE = {   // 校區標籤顏色（背景／文字）
-    '同安': { bg: '#DBEAFE', fg: '#1E40AF', cls: 'ta', chart: '#4472C4', icon: '🏫' },
+    '同安J校': { bg: '#DBEAFE', fg: '#1E40AF', cls: 'ta', chart: '#4472C4', icon: '🏫' },
+    '同安S校': { bg: '#CCFBF1', fg: '#0F766E', cls: 'ts', chart: '#14B8A6', icon: '🏫' },
     '莊敬': { bg: '#FFF1E5', fg: '#B45309', cls: 'zj', chart: '#F4A340', icon: '🎓' },
     '美語部': { bg: '#F3E8FF', fg: '#6B21A8', cls: 'kc', chart: '#8B5CF6', icon: '🏰' }
   };
-  const campusStyle = c => CAMPUS_STYLE[c] || CAMPUS_STYLE['同安'];
-  // 顯示用名稱：同安 → 同安校區／同安校；美語部是部門，不加「校區」
-  const campusFull = c => c === KC_CAMPUS ? c : c + '校區';
-  const campusShortLabel = c => c === KC_CAMPUS ? c : c + '校';
+  const campusStyle = c => CAMPUS_STYLE[c] || CAMPUS_STYLE['同安J校'];
+  // 顯示用名稱：莊敬 → 莊敬校區／莊敬校；同安J校、同安S校 照原樣；美語部是部門，不加「校區」
+  const campusFull = c => c === KC_CAMPUS || /校$/.test(c) ? c : c + '校區';
+  const campusShortLabel = c => c === KC_CAMPUS || /校$/.test(c) ? c : c + '校';
   const campusPrefix = c => CAMPUS_PREFIX[c] || 'TA';
   // 美語部專屬固定金額（員工資料，列入 (B) 非固定支付）
   // 注意：key 不可用「行政津貼」— migrateEmployeeRecords 會把舊欄位「行政津貼」併入其他津貼並刪除
@@ -4416,7 +4471,10 @@
     // 第三部門改名：吉的堡 → 美語部
     d.employees.forEach(e => {
       if (e && (e['校區'] === '吉的堡' || e['校區'] === '國中部')) e['校區'] = KC_CAMPUS;
-      if (e && e['校區'] === '林口校') e['校區'] = '同安';
+    });
+    const splitN = d.employees.filter(splitTongan).length;   // 同安 → 同安J校／同安S校
+    if (d.ownerBaseline && typeof d.ownerBaseline === 'object') Object.entries(d.ownerBaseline).forEach(([id, b]) => {
+      const e = b && d.employees.find(x => x['員工編號'] === id); if (e) b['校區'] = e['校區'];
     });
     // 美語部欄位改名（V20261022）：舊名稱的值搬到新名稱
     const renameKeys = (o, map) => Object.entries(map).forEach(([a, b]) => {
@@ -4575,6 +4633,7 @@
       console.log('[migration] 登入帳號/密碼 → 身份證字號（非老闆職位）：' + changed + ' 位員工');
       _credentialMigrationJustRan = true;
     }
+    if (splitN) { console.log('[migration] 同安 → 同安J校／同安S校：' + splitN + ' 位'); _credentialMigrationJustRan = true; }
 
     return d;
   }
@@ -4692,7 +4751,15 @@
         try { await cloudPost('write', { data: DATA }); } catch(_) {}
         return init;
       }
+      const needSplit = d.employees.some(e => e && ['同安', '林口校'].includes(String(e['校區'] || '').trim()));
+      const rawBackup = needSplit ? JSON.stringify(d) : '';
       const migrated = migrateEmployeeRecords(d);
+      if (needSplit) {   // 拆校前先備份；備份失敗就只在畫面上拆分，不寫回雲端，下次載入再試
+        try {
+          await cloudPost('backup', { folder: 'Kidcastle_Backups', filename: `同安拆校前備份_${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.json`,
+            mime: 'application/json', contentBase64: utf8ToBase64(rawBackup) });
+        } catch (e) { console.warn('拆校前備份失敗，暫不寫回雲端', e); return migrated; }
+      }
       // 若剛才觸發了「帳密→身份證字號」一次性遷移，立刻把結果寫回雲端，
       // 這樣不論是老闆還是員工的瀏覽器先觸發，變更都會確實同步到雲端資料。
       if (_credentialMigrationJustRan) {
@@ -5158,7 +5225,7 @@
   // 依目前選擇算出要刪的東西：{ empDel:[emp], salDel:[sal], clear:[{rec,key,emp}], summary }
   function getDelDataPlan() {
     const mode = delMode(), month = $('delMonth').value, campus = $('delCampus').value, eid = $('delEmp').value;
-    const campusOk = id => { if (campus === 'both') return true; const e = findEmployee(id); return !!e && e['校區'] === campus; };
+    const campusOk = id => { if (campus === 'both') return true; const e = findEmployee(id); return !!e && campusIn(e['校區'], campus); };
     const plan = { empDel: [], salDel: [], clear: [], summary: '' };
     if (mode === 'person') {
       const emp = findEmployee(eid);
@@ -5360,7 +5427,7 @@
       if (month !== 'all' && String(s['月份']) !== String(month)) return false;
       if (campus !== 'both') {
         const emp = findEmployee(s['員工編號']);
-        if (!emp || emp['校區'] !== campus) return false;
+        if (!emp || !campusIn(emp['校區'], campus)) return false;
       }
       return Number(s['獎金']) !== 0;   // only count non-zero records
     });
@@ -5502,7 +5569,7 @@
     const tbody = $('hireDatePreviewTbody');
     let html = '';
     for (const p of _hireDatePlan) {
-      const ccls = p.campus === '同安' ? 'background:#DBEAFE;color:#1E40AF;' : 'background:#FFF1E5;color:#B45309;';
+      const ccls = `background:${campusStyle(p.campus).bg};color:${campusStyle(p.campus).fg};`;
       const arrow = p.unchanged ? '＝' : '→';
       const newStyle = p.unchanged ? 'color:#94a3b8;' : 'color:#059669;font-weight:700;';
       const oldStyle = p.unchanged ? 'color:#94a3b8;' : 'color:#94a3b8;text-decoration:line-through;';
@@ -5649,7 +5716,7 @@
     const tbody = $('idNumPreviewTbody');
     let html = '';
     for (const p of _idNumPlan) {
-      const ccls = p.campus === '同安' ? 'background:#DBEAFE;color:#1E40AF;' : 'background:#FFF1E5;color:#B45309;';
+      const ccls = `background:${campusStyle(p.campus).bg};color:${campusStyle(p.campus).fg};`;
       const arrow = p.unchanged ? '＝' : '→';
       const newStyle = p.unchanged ? 'color:#94a3b8;' : 'color:#5B21B6;font-weight:700;font-family:Courier New,monospace;';
       const oldStyle = p.unchanged ? 'color:#94a3b8;font-family:Courier New,monospace;' : 'color:#94a3b8;text-decoration:line-through;font-family:Courier New,monospace;';
@@ -5790,7 +5857,9 @@
   function bulkEmpCampus(v) {
     const s = String(v == null ? '' : v).trim().toUpperCase();
     if (!s) return '';
-    if (/^(同安|TA)/.test(s)) return '同安';
+    if (/^(同安)?\s*J(校|$)/.test(s)) return TONGAN_J;
+    if (/^(同安)?\s*S(校|$)/.test(s)) return TONGAN_S;
+    if (/^(同安|TA)/.test(s)) return TONGAN;   // 沒寫 J／S，由呼叫端處理
     if (/^(莊敬|庄敬|ZJ)/.test(s)) return '莊敬';
     if (/^(美語部|吉的堡|KC)/i.test(s)) return '美語部';
     return null;
@@ -5839,7 +5908,7 @@
       toast('僅老闆可使用此功能', 'error'); return;
     }
     const oc = $('ownCampus') && $('ownCampus').value;
-    $('bulkEmpCampus').value = CAMPUS_LIST.includes(oc) ? oc : '同安';
+    $('bulkEmpCampus').value = CAMPUS_LIST.includes(oc) ? oc : TONGAN_S;
     if (!$('bulkEmpHire').value) $('bulkEmpHire').value = bulkEmpYmd(new Date());
     $('bulkEmpOverlay').classList.add('show');
   }
@@ -5857,7 +5926,7 @@
     updateBulkEmpApplyBtn();
   }
   function downloadBulkEmpTemplate(kind) {
-    const example = { '員工姓名': '王小明', '英文姓名': 'Tom', '校區': '同安', '職位': '老師', '到職日': '2026-11-01',
+    const example = { '員工姓名': '王小明', '英文姓名': 'Tom', '校區': '同安J校', '職位': '老師', '到職日': '2026-11-01',
                       '身份證字號': 'A123456789', 'Email': 'tom@example.com', '底薪': Number(FC('NEW_BASE')) };
     if (kind === 'csv') {
       const q = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
@@ -5880,7 +5949,7 @@
       ['員工編號', '可留空，系統依校區自動產生（同安 TA…、莊敬 ZJ…、美語部 KC…）', ''],
       ['員工姓名', '必填', example['員工姓名']],
       ['英文姓名', '選填', example['英文姓名']],
-      ['校區', '同安、莊敬 或 美語部；留空用畫面上的預設校區', example['校區']],
+      ['校區', '同安J校、同安S校、莊敬 或 美語部；留空用畫面上的預設校區', example['校區']],
       ['職位', '老師／主任／組長／行政／兼職美語／其他；留空用預設職位', example['職位']],
       ['到職日', '2026-11-01、2026/11/1 或 民國 115/11/01；留空用預設到職日', example['到職日']],
       ['身份證字號', '員工首次登入的帳號與密碼', example['身份證字號']],
@@ -5956,8 +6025,12 @@
         given[k] = v;
       });
       const name = String(given['員工姓名'] || '').trim();
-      const campus = given['校區'] != null ? bulkEmpCampus(given['校區']) : defCampus;
-      if (campus === null) errors.push(`校區須為 同安、莊敬 或 美語部（「${given['校區']}」）`);
+      let campus = given['校區'] != null ? bulkEmpCampus(given['校區']) : defCampus;
+      if (campus === TONGAN) {   // 只寫「同安」：預設校區是同安 J／S 就用它，否則請使用者寫清楚
+        if (campusIn(defCampus, TONGAN)) { campus = defCampus; warns.push(`校區只寫「同安」，以預設的${defCampus}新增`); }
+        else errors.push('校區請寫 同安J校 或 同安S校');
+      }
+      if (campus === null) errors.push(`校區須為 ${CAMPUS_LIST.join('、')}（「${given['校區']}」）`);
       const c = campus || defCampus;
 
       const emp = {
@@ -6201,7 +6274,7 @@
     const kind = $('dataImpKind').value, month = $('dataImpTplMonth').value, campus = $('dataImpCampus').value;
     const cols = ['員工編號', '員工姓名', '校區', ...dataImpTemplateCols(kind).filter(k => k !== '校區')];
     const defs = dataImpFieldDefs();
-    const emps = DATA.employees.filter(e => e['在職狀態'] === '在職' && (campus === 'all' || e['校區'] === campus))
+    const emps = DATA.employees.filter(e => e['在職狀態'] === '在職' && campusIn(e['校區'], campus))
       .sort((a, b) => String(a['員工編號']).localeCompare(String(b['員工編號'])));
     const rows = [cols, ...emps.map(e => {
       const sal = findSalary(e['員工編號'], month) || {};
@@ -6282,7 +6355,7 @@
     const def = ($('mgrMonth') && $('mgrMonth').value) || getPrevMonthROC();
     $('dataImpTplMonth').innerHTML = impMonthOptions(def);
     const oc = $('ownCampus') && $('ownCampus').value;
-    if (CAMPUS_LIST.includes(oc)) { $('dataImpCampus').value = oc; if (oc === KC_CAMPUS) $('dataImpKind').value = 'monthly'; }
+    if (oc === TONGAN || CAMPUS_LIST.includes(oc)) { $('dataImpCampus').value = oc; if (oc === KC_CAMPUS) $('dataImpKind').value = 'monthly'; }
     $('dataImpOverlay').classList.add('show');
     impGo(_imp ? Math.min(_impStep, 3) : 1);
   }
@@ -6541,6 +6614,10 @@
           : d.scope === 'sal' ? sal0[d.key] : emp[d.key];
         const info = p.cells[c.i] = { raw: v instanceof Date ? bulkEmpYmd(v) : v, old, changed: false };
         const r = dataImpParseValue(def, v);
+        if (c.t === '校區' && r.val === TONGAN) {   // Excel 只寫「同安」：已在 J／S 校的員工維持不變
+          if (campusIn(emp['校區'], TONGAN)) return;
+          r.error = '請寫 同安J校 或 同安S校';
+        }
         if (r.skip) return;
         if (r.error) { info.error = r.error; p.errors.push(`${c.raw}：${r.error}`); return; }
         if (def.type === 'num' && (c.t === 'item' || allowKeys.has(c.t))) excelSum += r.val;
@@ -6851,7 +6928,8 @@
     let bk;
     try { bk = await recallReadBackup(f); } catch (e) { toast('讀取失敗：' + e.message, 'error'); return; }
     const campus = $('recallCampus').value, overwrite = $('recallOverwrite').checked;
-    const bkEmps = bk.employees.filter(e => String(e['校區'] || '').trim() === campus ||
+    bk.employees.forEach(splitTongan);   // 舊備份的「同安」先歸到 J／S 校
+    const bkEmps = bk.employees.filter(e => campusIn(String(e['校區'] || '').trim(), campus) ||
       (campus === '莊敬' && /^ZJ/i.test(String(e['員工編號']))));
     if (!bkEmps.length) { toast(`備份檔裡沒有「${campus}」的員工`, 'error'); return; }
     const ids = new Set(bkEmps.map(e => String(e['員工編號'])));
@@ -7399,17 +7477,12 @@
     });
 
     // Owner can pick any campus; manager is locked to own campus
-    if (!isOwner && userCampus) {
-      campusSel.value = userCampus;
-      campusSel.disabled = true;
-    } else {
-      campusSel.disabled = false;
-    }
+    limitCampusSelect(campusSel, userCampus, isOwner || !userCampus);
     empSel.disabled = false;
 
     const filter = campusSel.value;
     const emps = DATA.employees.filter(e =>
-      e['在職狀態'] === '在職' && (filter === 'all' || !filter || e['校區'] === filter)
+      e['在職狀態'] === '在職' && campusIn(e['校區'], filter)
     );
     empSel.innerHTML = emps.map(e =>
       `<option value="${e['員工編號']}">${e['員工編號']} · ${e['員工姓名']} (${e['校區']} · ${e['職位']})</option>`
@@ -7550,7 +7623,7 @@
     const month = $('mailMonth').value;
     const campus = $('mailCampus').value;
     _mailRows = DATA.employees
-      .filter(e => e['在職狀態'] === '在職' && (campus === 'all' || e['校區'] === campus))
+      .filter(e => e['在職狀態'] === '在職' && campusIn(e['校區'], campus))
       .sort((a, b) => String(a['員工編號']).localeCompare(String(b['員工編號'])))
       .map(e => {
         const sal = findSalary(e['員工編號'], month);
@@ -7764,7 +7837,7 @@
   }
   const _bmZh = v => String(v || '').replace(/[A-Za-z0-9\s.\-_'’()（）]+/g, '');
   const _bmEn = v => String(v || '').replace(/[^A-Za-z]/g, '').toLowerCase();
-  const _bmCampus = v => { v = String(v || ''); return CAMPUS_LIST.find(c => v.includes(c)) || ''; };
+  const _bmCampus = v => { v = String(v || ''); return CAMPUS_LIST.find(c => v.includes(c)) || (v.includes(TONGAN) ? TONGAN : ''); };
   const _bmIsMail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '').trim());
 
   function bulkMailMatch(rec) {
@@ -7788,7 +7861,7 @@
       });
     }
     if (hits.length > 1 && rec.campus) {
-      const c = hits.filter(e => e['校區'] === rec.campus);
+      const c = hits.filter(e => campusIn(e['校區'], rec.campus));
       if (c.length) hits = c;
     }
     if (hits.length > 1) {
@@ -8711,7 +8784,7 @@
 
     // Filter employees by scope + active
     let emps = DATA.employees.filter(e => e['在職狀態'] === '在職');
-    if (scope !== 'both') emps = emps.filter(e => e['校區'] === scope);
+    if (scope !== 'both') emps = emps.filter(e => campusIn(e['校區'], scope));
     // Sort by 員工編號
     emps.sort((a, b) => String(a['員工編號']).localeCompare(String(b['員工編號'])));
 
@@ -8881,12 +8954,7 @@
     const monthSel = $('mgrMonth');
 
     // Owner can pick any campus; manager locked to own campus
-    if (!isOwner) {
-      campusSel.value = userCampus;
-      campusSel.disabled = true;
-    } else {
-      campusSel.disabled = false;
-    }
+    limitCampusSelect(campusSel, userCampus, isOwner);
 
     const months = [...new Set(DATA.salary.map(s => String(s['月份'])))].sort();
     if (!months.length) months.push('11504');
@@ -8902,13 +8970,13 @@
     const search = getMgrSearch();
     const userCampus = campusShort(currentUser.schoolId);
     const isOwner = currentUser.role === 'owner';
-    const effectiveCampus = isOwner ? campus : userCampus;
+    const effectiveCampus = isOwner || (campus !== 'all' && campusIn(campus, userCampus)) ? campus : userCampus;
 
     $('mgrCurMonth').textContent = month;
 
     let emps = DATA.employees.filter(e => e['在職狀態'] === '在職');
     if (effectiveCampus && effectiveCampus !== 'all') {
-      emps = emps.filter(e => e['校區'] === effectiveCampus);
+      emps = emps.filter(e => campusIn(e['校區'], effectiveCampus));
     }
     if (search) {
       emps = emps.filter(e =>
@@ -9497,10 +9565,10 @@
 
   function computeDashStats(month, campus) {
     const active = DATA.employees.filter(e =>
-      e['在職狀態'] === '在職' && (campus === 'all' || e['校區'] === campus)
+      e['在職狀態'] === '在職' && campusIn(e['校區'], campus)
     );
     const resigned = DATA.employees.filter(e =>
-      e['在職狀態'] !== '在職' && (campus === 'all' || e['校區'] === campus)
+      e['在職狀態'] !== '在職' && campusIn(e['校區'], campus)
     );
     let totalGross = 0, totalNet = 0, totalBonus = 0, totalDeduct = 0, totalAllow = 0, totalBase = 0;
     let totalOT = 0, totalLeave = 0, totalLate = 0;
@@ -9779,8 +9847,8 @@
 
     // Update campus counts
     if ($('bkTaCount')) {
-      const taCount = DATA.employees.filter(e => e['校區'] === '同安').length;
-      $('bkTaCount').textContent = `${taCount} 名員工`;
+      $('bkTaCount').textContent = `${DATA.employees.filter(e => e['校區'] === TONGAN_J).length} 名員工`;
+      $('bkTsCount').textContent = `${DATA.employees.filter(e => e['校區'] === TONGAN_S).length} 名員工`;
     }
     if ($('bkZjCount')) {
       const zjCount = DATA.employees.filter(e => e['校區'] === '莊敬').length;
@@ -9955,7 +10023,7 @@
       if (mode === 'all') chk.checked = true;
       else if (mode === 'none') chk.checked = false;
       else if (mode === 'active') chk.checked = chk.dataset.active === '1';
-      else if (CAMPUS_LIST.includes(mode)) chk.checked = chk.dataset.campus === mode;
+      else chk.checked = campusIn(chk.dataset.campus, mode);
     });
     updateBkMultiCount();
   }
@@ -9996,7 +10064,7 @@
     const empFilter = (e) =>
       isEmpScope ? e['員工編號'] === targetEid :
       isMultiEmpScope ? targetEidSet.has(e['員工編號']) :
-      (campusScope === 'both' ? true : e['校區'] === campusScope);
+      campusIn(e['校區'], campusScope);
     const filteredEmps = DATA.employees.filter(empFilter);
     const empIds = new Set(filteredEmps.map(e => e['員工編號']));
 
@@ -10428,7 +10496,7 @@
     const search = ($('ownSearch') ? $('ownSearch').value : '').trim().toLowerCase();
 
     let emps = DATA.employees.slice();
-    if (campus !== 'all') emps = emps.filter(e => e['校區'] === campus);
+    if (campus !== 'all') emps = emps.filter(e => campusIn(e['校區'], campus));
     if (status === 'active') emps = emps.filter(e => e['在職狀態'] === '在職');
     else if (status === 'leave') emps = emps.filter(e => e['在職狀態'] === '留職停薪');
     else if (status === 'resigned') emps = emps.filter(e => e['在職狀態'] !== '在職' && e['在職狀態'] !== '留職停薪');
@@ -10570,7 +10638,7 @@
     let emps = DATA.employees.filter(e => e['在職狀態'] === '在職');
     // Respect owner's current campus filter if narrower
     const campus = $('ownCampus') && $('ownCampus').value;
-    if (campus && campus !== 'all') emps = emps.filter(e => e['校區'] === campus);
+    emps = emps.filter(e => campusIn(e['校區'], campus));
     return emps.slice().sort((a, b) => String(a['員工編號']).localeCompare(String(b['員工編號'])));
   }
   function navDrawerEmp(dir) {
@@ -10914,7 +10982,7 @@
   function openAddEmployee() {
     const next = nextEmpId(DATA.employees);
     const draft = {
-      '員工編號': next, '員工姓名': '', '英文姓名': '', '校區': ($('ownCampus') && CAMPUS_LIST.includes($('ownCampus').value)) ? $('ownCampus').value : '同安', '職位': '老師',
+      '員工編號': next, '員工姓名': '', '英文姓名': '', '校區': ($('ownCampus') && CAMPUS_LIST.includes($('ownCampus').value)) ? $('ownCampus').value : TONGAN_S, '職位': '老師',
       '到職日': new Date().toISOString().substr(0,10), '離職日': '', '在職狀態': '在職',
       '底薪': Number(FC('NEW_BASE')), '全勤獎金': Number(FC('NEW_ATT')), '年資津貼': 0, '主管津貼': 0,
       '分校人數超額獎金': 0, '美語津貼': 0,
@@ -10941,7 +11009,7 @@
   function nextEmpId(emps) {
     // Default prefix based on owner's current campus; fall back to TA
     const campus = $('ownCampus') && $('ownCampus').value && $('ownCampus').value !== 'all'
-      ? $('ownCampus').value : '同安';
+      ? $('ownCampus').value : TONGAN;
     const prefix = campusPrefix(campus);
     const nums = emps
       .filter(e => String(e['員工編號']).startsWith(prefix))
@@ -11254,7 +11322,8 @@
               <div class="canned-bulk no-print" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding:8px 10px;background:#EFF6FF;border:1px dashed #3B82F6;border-radius:8px;">
                 <div style="width:100%;font-size:11px;color:#1E40AF;font-weight:600;margin-bottom:2px;">📋 將本欄備註複製到（限老闆）</div>
                 <button type="button" class="bulk-note-btn" data-scope="all" style="padding:5px 12px;background:#fff;border:1.5px solid #3B82F6;color:#1E40AF;border-radius:8px;font-size:12px;cursor:pointer;font-family:inherit;font-weight:600;">📋 複製到所有員工</button>
-                <button type="button" class="bulk-note-btn" data-scope="同安" style="padding:5px 12px;background:#fff;border:1.5px solid #1E40AF;color:#1E40AF;border-radius:8px;font-size:12px;cursor:pointer;font-family:inherit;font-weight:600;">🏫 複製到同安員工</button>
+                <button type="button" class="bulk-note-btn" data-scope="同安J校" style="padding:5px 12px;background:#fff;border:1.5px solid #1E40AF;color:#1E40AF;border-radius:8px;font-size:12px;cursor:pointer;font-family:inherit;font-weight:600;">🏫 複製到同安J校員工</button>
+                <button type="button" class="bulk-note-btn" data-scope="同安S校" style="padding:5px 12px;background:#fff;border:1.5px solid #0F766E;color:#0F766E;border-radius:8px;font-size:12px;cursor:pointer;font-family:inherit;font-weight:600;">🏫 複製到同安S校員工</button>
                 <button type="button" class="bulk-note-btn" data-scope="美語部" style="padding:5px 12px;background:#fff;border:1.5px solid #6D28D9;color:#6B21A8;border-radius:8px;font-size:12px;cursor:pointer;font-family:inherit;font-weight:600;">🏰 複製到美語部員工</button>
                 <button type="button" class="bulk-note-btn" data-scope="莊敬" style="padding:5px 12px;background:#fff;border:1.5px solid #B45309;color:#92400E;border-radius:8px;font-size:12px;cursor:pointer;font-family:inherit;font-weight:600;">🎓 複製到莊敬員工</button>
                 <div style="width:100%;font-size:11px;color:#0F766E;font-weight:600;margin:8px 0 2px;padding-top:6px;border-top:1px dashed #99F6E4;">📅 將本欄備註複製到本員工的（限老闆）</div>
@@ -11922,7 +11991,7 @@
       const targets = DATA.employees.filter(emp => {
         if (emp['員工編號'] === _editingEid) return false;   // skip self
         if (scope === 'all') return true;
-        return emp['校區'] === scope;
+        return campusIn(emp['校區'], scope);
       });
       if (!targets.length) { toast('沒有符合條件的員工', 'error'); return; }
       const scopeLabel = scope === 'all' ? '所有員工' : `${campusShortLabel(scope)}員工`;
@@ -12005,7 +12074,7 @@
     // Validate required
     if (!form['員工編號']) { toast('員工編號為必填', 'error'); return; }
     if (!form['員工姓名']) { toast('員工姓名為必填', 'error'); return; }
-    if (!CAMPUS_LIST.includes(form['校區'])) { toast('校區須為 同安、莊敬 或 美語部', 'error'); return; }
+    if (!CAMPUS_LIST.includes(form['校區'])) { toast('校區須為 ' + CAMPUS_LIST.join('、'), 'error'); return; }
     const ptRate = Number(form['美語授課時薪']) || 0;
     if (ptRate && (ptRate < Number(FC('PT_TEACH_MIN')) || ptRate > Number(FC('PT_TEACH_MAX')))) {
       toast(`美語授課時薪須在 ${FC('PT_TEACH_MIN')}～${FC('PT_TEACH_MAX')} 之間（0 = 用預設 ${FC('PT_TEACH_RATE')}）；範圍可在公式設定頁調整`, 'error'); return;
@@ -12238,7 +12307,7 @@
     const userCampus = campusShort(currentUser.schoolId);
     const isOwner = currentUser.role === 'owner';
     let emps = DATA.employees.filter(e => e['在職狀態'] === '在職');
-    if (!isOwner) emps = emps.filter(e => e['校區'] === userCampus);
+    if (!isOwner) emps = emps.filter(e => campusIn(e['校區'], userCampus));
 
     // Check if prev month data exists
     const prevExists = DATA.salary.some(s => String(s['月份']) === prevMonth);
@@ -12451,6 +12520,15 @@
   // ── 版本與修改記錄 ──────────────────────────────────────────────
   // 每次修改系統：在陣列「最上面」新增一筆。版本格式 VyyyymmddVhhmm（例：V20261009V2100 = 2026/10/09 21:00）
   const APP_CHANGELOG = [
+    {
+      version: 'V20261220V1800', date: '2026-12-20 18:00',
+      changes: [
+        '🏫 同安校拆為「同安J校」與「同安S校」：現有同安員工自動歸校（指定名單歸 J 校，其餘歸 S 校），轉換前先備份到 Kidcastle_Backups',
+        '校區篩選、總覽比較、圓餅圖、備份、薪資條匯總、寄信、刪除資料、備註複製都分成 J 校與 S 校，並保留「同安全部（J＋S）」',
+        '登入入口與帳號不變：同安主管可看 J 校＋S 校，也可只篩其中一校；薪資條與信件標題改顯示 同安J校／同安S校',
+        '資料匯入的校區只寫「同安」時，員工原本的 J／S 校不變'
+      ]
+    },
     {
       version: 'V20261220V1600', date: '2026-12-20 16:00',
       changes: [
@@ -13094,7 +13172,7 @@
     if (typeof _editingEid !== 'undefined' && _editingEid && findEmployee(_editingEid)) return _editingEid;
     const ps = $('psEmp'); if (ps && ps.value && findEmployee(ps.value)) return ps.value;
     const campus = (typeof campusShort === 'function' && currentUser) ? campusShort(currentUser.schoolId) : '';
-    const e = DATA.employees.find(x => x['在職狀態'] === '在職' && (!campus || x['校區'] === campus)) || DATA.employees[0];
+    const e = DATA.employees.find(x => x['在職狀態'] === '在職' && campusIn(x['校區'], campus)) || DATA.employees[0];
     return e && e['員工編號'];
   }
   window.vmGo = function (id, i) {

@@ -453,7 +453,7 @@ function renderPayslip() {
 
   $('payslip').innerHTML = `
     <div class="ps-header">
-      <h2>Kidcastle ${emp['校區']}校區 — 薪資條</h2>
+      <h2>Kidcastle ${/(校|部)$/.test(emp['校區'] || '') ? emp['校區'] : emp['校區'] + '校區'} — 薪資條</h2>
       <div class="sub">Salary Payslip · ${month} (民國${month.slice(0,3)}年${month.slice(3,5)}月) · 查詢日期 ${today}</div>
     </div>
     <div class="ps-info">

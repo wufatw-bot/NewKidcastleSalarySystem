@@ -183,7 +183,7 @@ async function loadAndPreview() {
     } else {
       let html = '';
       for (const p of plannedUpdates) {
-        const ccls = p.campus === '同安' ? 'campus-ta' : 'campus-zj';
+        const ccls = /^同安/.test(p.campus || '') ? 'campus-ta' : 'campus-zj';
         const newCls = p.unchanged ? 'unchanged' : 'new-date';
         const arrow = p.unchanged ? '＝' : '→';
         html += `<tr>
