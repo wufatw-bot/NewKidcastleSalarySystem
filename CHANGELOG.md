@@ -3,6 +3,9 @@
 版本格式：`VyyyymmddVhhmm`（例：V20261009V2100 = 2026/10/09 21:00）
 每次修改：在最上面新增一筆，並同步更新 index.html 的 `APP_CHANGELOG` 與 Code.gs 的 `BACKEND_CHANGELOG`。
 
+## V20261220V1830（2026-12-20 18:30）
+- 首頁移除「員工薪資查詢」入口卡片與其樣式；Employee_Salary_View.html 保留，可用網址直接開啟
+
 ## V20261220V1800（2026-12-20 18:00）
 - 🏫 同安拆為「同安J校」「同安S校」（CAMPUS_LIST）；'同安' 保留為篩選範圍，代表 J＋S（campusIn）
 - 載入時 splitTongan() 把校區「同安」轉成 J／S（TONGAN_J_IDS 歸 J 校，其餘歸 S 校），轉換前備份「同安拆校前備份_時間.json」，備份失敗不寫回雲端；之後手動改校區不會被改回
