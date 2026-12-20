@@ -2926,65 +2926,96 @@
   </div>
 
   <!-- 📥 批次新增員工（Excel / CSV / 文字） -->
-  <!-- 📥 資料匯入：更新既有員工的資料與當月時數 -->
+  <!-- 📥 資料匯入：上傳 → 欄位對應 → 預覽 → 確認（V20261220V1600） -->
+  <style>
+    #dataImpOverlay .small-modal { max-width: 1400px; height: 92vh; display: flex; flex-direction: column; }
+    #dataImpOverlay .body { flex: 1; min-height: 0; overflow: auto; padding: 18px 22px; }
+    #dataImpOverlay .foot { align-items: center; }
+    .imp-steps { display: flex; gap: 6px; padding: 10px 22px; background: #F8FAFC; border-bottom: 1px solid #E2E8F0; flex-wrap: wrap; }
+    .imp-steps button { flex: 1 1 130px; padding: 8px 10px; border: 1px solid #E2E8F0; border-radius: 10px; background: #fff; color: #64748B; font: 600 13px inherit; font-family: inherit; cursor: pointer; }
+    .imp-steps button:disabled { cursor: default; opacity: .55; }
+    .imp-steps button.on { background: #4338CA; border-color: #4338CA; color: #fff; opacity: 1; }
+    .imp-drop { border: 2px dashed #A5B4FC; border-radius: 16px; background: #F5F7FF; padding: 34px 20px; text-align: center; cursor: pointer; color: #3730A3; }
+    .imp-drop.over, .imp-drop:focus-visible { background: #E0E7FF; border-color: #4338CA; outline: none; }
+    .imp-drop b { display: block; font-size: 17px; margin: 6px 0 4px; }
+    .imp-box { background: #F8FAFC; border-radius: 10px; padding: 10px 14px; font-size: 13px; color: #475569; line-height: 1.8; margin-bottom: 12px; }
+    .imp-bar { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; font-size: 13px; color: #475569; }
+    .imp-bar select, .imp-tbl select, .imp-tbl input[type=text] { padding: 6px 8px; border: 1.5px solid #E2E8F0; border-radius: 8px; font: 13px inherit; font-family: inherit; background: #fff; }
+    .imp-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .imp-tbl th { position: sticky; top: 0; z-index: 2; background: #EEF2FF; text-align: left; padding: 8px 10px; white-space: nowrap; }
+    .imp-tbl td { padding: 7px 10px; border-bottom: 1px solid #EEF2F7; vertical-align: top; }
+    .imp-tbl tr.todo td { background: #FFFBEB; }
+    .imp-tbl tr.bad td { background: #FEF2F2; }
+    .imp-tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; white-space: nowrap; background: #EEF2FF; color: #3730A3; }
+    .imp-tag.sal { background: #FEF3C7; color: #92400E; } .imp-tag.ok { background: #DCFCE7; color: #166534; }
+    .imp-tag.warn { background: #FDE68A; color: #78350F; } .imp-tag.off { background: #F1F5F9; color: #64748B; } .imp-tag.err { background: #FEE2E2; color: #991B1B; }
+    .imp-scroll { overflow: auto; max-height: calc(92vh - 320px); min-height: 220px; border: 1px solid #E2E8F0; border-radius: 10px; }
+    .imp-grid th small { display: block; font-weight: 400; color: #64748B; }
+    .imp-grid td.who, .imp-grid th.who { position: sticky; left: 0; background: #fff; z-index: 1; min-width: 150px; border-right: 1px solid #E2E8F0; }
+    .imp-grid th.who { z-index: 3; background: #EEF2FF; }
+    .imp-grid input[type=text] { width: 88px; text-align: right; }
+    .imp-grid input.chg { border-color: #6366F1; background: #EEF2FF; font-weight: 700; }
+    .imp-grid input.err { border-color: #DC2626; background: #FEF2F2; }
+    .imp-old { font-size: 11px; color: #64748B; text-align: right; margin-top: 2px; white-space: nowrap; }
+    .imp-warn { color: #92400E; font-size: 12px; line-height: 1.6; min-width: 260px; }
+    .imp-err { color: #B91C1C; }
+  </style>
   <div class="small-modal-overlay" id="dataImpOverlay" onclick="closeDataImport(event)">
-    <div class="small-modal" style="max-width:1120px;" onclick="event.stopPropagation()">
+    <div class="small-modal" onclick="event.stopPropagation()">
       <div class="head" style="background:linear-gradient(135deg,#6366F1,#4338CA);">
         <div class="icon-l">📥</div>
-        <h2>資料匯入 — 更新員工資料與本月時數</h2>
-        <button class="close" onclick="closeDataImport()">✕</button>
+        <h2>資料匯入 — 上傳薪資 Excel、連結變數、更新資料</h2>
+        <button class="close" onclick="closeDataImport()" aria-label="關閉">✕</button>
       </div>
-      <div class="body" style="max-height:72vh;overflow:auto;">
+      <div class="imp-steps" id="dataImpSteps">
+        <button data-imp-step="1">① 上傳</button>
+        <button data-imp-step="2">② 欄位對應</button>
+        <button data-imp-step="3">③ 預覽與修改</button>
+        <button data-imp-step="4">④ 確認匯入</button>
+      </div>
+      <div class="body" id="dataImpBody">
         <div id="dataImpStep1">
-        <p style="margin:0 0 12px;color:#3730A3;font-size:13px;background:#EEF2FF;padding:8px 12px;border-radius:6px;border-left:3px solid #6366F1;line-height:1.75;">
-          ① 先按「⬇ 下載範本」：範本已帶入目前資料，直接在 Excel 修改後上傳即可（也可貼上從 Excel 複製的表格）。<br>
-          ② 用 <b>員工編號</b> 對應員工（沒有員工編號時用身份證字號，再沒有用員工姓名）；員工姓名、身份證字號只用來對應，不會被修改。<br>
-          ③ <b>空白儲存格＝不變</b>；要清成 0 請填 0。時數類（加班、授課時數…）寫入下方選的月份；「本月備註」寫入該月薪資條備註，「備註」是員工資料的備註。<br>
-          ④ 有填人數／班數但沒填津貼時，津貼會依公式自動算好。套用前會先備份整份資料到雲端硬碟 Kidcastle_Backups。
-        </p>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:end;margin-bottom:10px;">
-          <div class="field" style="margin:0;"><label>時數寫入月份</label><select id="dataImpMonth"></select></div>
-          <div class="field" style="margin:0;"><label>範本內容</label>
-            <select id="dataImpKind">
-              <option value="emp">員工資料（職位、到職日、底薪、各項津貼、勞健保…）</option>
-              <option value="monthly">本月時數（加班、請假、美語授課…）</option>
-              <option value="kc">美語部項目（帶班數、職等、時薪…）</option>
-              <option value="all">全部欄位</option>
-            </select></div>
-          <div class="field" style="margin:0;"><label>範本員工</label>
-            <select id="dataImpCampus"><option value="all">全部在職員工</option><option value="同安">同安</option><option value="莊敬">莊敬</option><option value="美語部">美語部</option></select></div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="btn-mini secondary" onclick="downloadDataImportTemplate('xlsx')">⬇ 下載 Excel 範本</button>
-            <button class="btn-mini secondary" onclick="downloadDataImportTemplate('csv')">⬇ CSV</button>
+          <div class="imp-drop" id="dataImpDrop" tabindex="0" role="button">
+            <div style="font-size:34px;">📄</div>
+            <b>把 Excel 拖到這裡，或點一下選擇檔案</b>
+            支援 .xlsx / .xls / .csv / .txt。不必使用範本，欄位名稱不同可在下一步連結到系統變數。
           </div>
+          <input type="file" id="dataImpFile" accept=".xlsx,.xls,.xlsm,.ods,.csv,.tsv,.txt" style="display:none;">
+          <div class="imp-box" style="margin-top:12px;">
+            用<b>員工編號</b>對應員工（沒有時用身份證字號，再沒有用姓名）。<b>空白儲存格＝不變</b>，0 會寫入 0。<br>
+            按下最後的「確認匯入」前不會更動任何資料；匯入時會先備份整份資料到雲端硬碟 Kidcastle_Backups。
+          </div>
+          <details style="margin-bottom:10px;"><summary style="cursor:pointer;font-weight:600;color:#3730A3;">或貼上從 Excel 複製的表格</summary>
+            <textarea id="dataImpText" rows="6" placeholder="員工編號,員工姓名,加班時數&#10;（第一列必須是欄位名稱）" style="width:100%;margin-top:8px;padding:10px 12px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:13px;font-family:'Courier New',monospace;background:#f8fafc;resize:vertical;"></textarea>
+            <button class="btn-mini primary" onclick="parseDataImport()" style="margin-top:6px;background:#4338CA;">解析貼上的表格</button>
+          </details>
+          <details><summary style="cursor:pointer;font-weight:600;color:#3730A3;">下載範本（已帶入目前資料）</summary>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:end;margin-top:8px;">
+              <div class="field" style="margin:0;"><label>月份</label><select id="dataImpTplMonth"></select></div>
+              <div class="field" style="margin:0;"><label>範本內容</label>
+                <select id="dataImpKind">
+                  <option value="emp">員工資料（職位、到職日、底薪、各項津貼、勞健保…）</option>
+                  <option value="monthly">本月時數（加班、請假、美語授課…）</option>
+                  <option value="kc">美語部項目（帶班數、職等、時薪…）</option>
+                  <option value="all">全部欄位</option>
+                </select></div>
+              <div class="field" style="margin:0;"><label>範本員工</label>
+                <select id="dataImpCampus"><option value="all">全部在職員工</option><option value="同安">同安</option><option value="莊敬">莊敬</option><option value="美語部">美語部</option></select></div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn-mini secondary" onclick="downloadDataImportTemplate('xlsx')">⬇ Excel 範本</button>
+                <button class="btn-mini secondary" onclick="downloadDataImportTemplate('csv')">⬇ CSV</button>
+              </div>
+            </div>
+          </details>
         </div>
-        <div class="field">
-          <label>上傳檔案（.xlsx / .xls / .csv / .txt）</label>
-          <input type="file" id="dataImpFile" accept=".xlsx,.xls,.xlsm,.ods,.csv,.tsv,.txt" onchange="if (this.files.length) document.getElementById('dataImpText').value = ''">
-        </div>
-        <div class="field">
-          <label>或直接貼上（第一列必須是欄位名稱）</label>
-          <textarea id="dataImpText" rows="5" oninput="if (this.value.trim()) document.getElementById('dataImpFile').value = ''" placeholder="員工編號,員工姓名,兼職美語授課時數,與外師共同上課時數&#10;KC001,王小明,20,10" style="width:100%;padding:10px 12px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:13px;font-family:'Courier New',monospace;background:#f8fafc;resize:vertical;"></textarea>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-          <button class="btn-mini primary" onclick="parseDataImport()" style="background:linear-gradient(135deg,#6366F1,#4338CA);">🔍 解析並預覽變更</button>
-          <button class="btn-mini secondary" onclick="resetDataImport()">清除</button>
-        </div>
-        <div id="dataImpSummary" style="display:none;background:#f8fafc;padding:10px 12px;border-radius:8px;font-size:12px;color:#475569;margin-bottom:10px;line-height:1.7;"></div>
-        <div style="overflow:auto;">
-          <table style="width:100%;border-collapse:collapse;font-size:12px;">
-            <thead id="dataImpThead"></thead>
-            <tbody id="dataImpTbody"></tbody>
-          </table>
-        </div>
-        </div><!-- /dataImpStep1 -->
-        <!-- 匯入前確認頁：列出即將寫入的資料 -->
-        <div id="dataImpConfirm" style="display:none;"></div>
+        <div id="dataImpStep2" style="display:none;"></div>
+        <div id="dataImpStep3" style="display:none;"></div>
+        <div id="dataImpStep4" style="display:none;"></div>
       </div>
       <div class="foot">
-        <button class="btn-mini secondary" id="dataImpBackBtn" onclick="dataImpBackToPreview()" style="display:none;">← 返回修改</button>
-        <button class="btn-mini secondary" onclick="closeDataImport()">取消</button>
-        <button class="btn-mini primary" id="dataImpApplyBtn" onclick="showDataImportConfirm()" disabled style="opacity:.5;background:linear-gradient(135deg,#6366F1,#4338CA);">✅ 套用變更</button>
+        <button class="btn-mini secondary" onclick="resetDataImport()">重新開始</button>
+        <button class="btn-mini secondary" id="dataImpBackBtn">← 上一步</button>
+        <button class="btn-mini primary" id="dataImpNextBtn" style="background:linear-gradient(135deg,#6366F1,#4338CA);">下一步 →</button>
       </div>
     </div>
   </div>
@@ -6154,32 +6185,7 @@
     }
     return { val: t };
   }
-  async function dataImpReadFile(file) {
-    const buf = await file.arrayBuffer();
-    if (/\.(csv|tsv|txt)$/i.test(file.name)) return bulkEmpParseText(bulkEmpDecode(buf));
-    if (typeof XLSX === 'undefined') throw new Error('SheetJS 未載入，無法讀取 Excel');
-    const wb = XLSX.read(buf, { type: 'array', cellDates: true });
-    const name = wb.SheetNames.find(n => /資料匯入|員工|employee|salary|薪資/i.test(n) && !/說明/.test(n)) || wb.SheetNames[0];
-    return XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: '' });
-  }
   function dataImpFmt(v) { return v == null || v === '' ? '（空）' : (typeof v === 'number' ? fmtNT(v) : String(v)); }
-  function openDataImport() {
-    if (!currentUser || currentUser.role !== 'owner') { toast('僅老闆可使用資料匯入', 'error'); return; }
-    const months = [...new Set([getCurrentMonthROC(), getPrevMonthROC(), ...DATA.salary.map(s => String(s['月份']))])].sort().reverse();
-    const def = ($('mgrMonth') && $('mgrMonth').value) || getPrevMonthROC();
-    $('dataImpMonth').innerHTML = months.map(m => `<option value="${m}"${m === def ? ' selected' : ''}>${m}（民國${m.slice(0,3)}年${m.slice(3,5)}月）</option>`).join('');
-    const oc = $('ownCampus') && $('ownCampus').value;
-    if (CAMPUS_LIST.includes(oc)) { $('dataImpCampus').value = oc; if (oc === KC_CAMPUS) $('dataImpKind').value = 'monthly'; }
-    $('dataImpOverlay').classList.add('show');
-  }
-  function closeDataImport(e) { if (e && e.target !== e.currentTarget) return; $('dataImpOverlay').classList.remove('show'); }
-  function resetDataImport() {
-    _dataImpPlan = [];
-    $('dataImpFile').value = ''; $('dataImpText').value = '';
-    $('dataImpSummary').style.display = 'none'; $('dataImpThead').innerHTML = ''; $('dataImpTbody').innerHTML = '';
-    const b = $('dataImpApplyBtn'); b.disabled = true; b.style.opacity = '.5';
-    dataImpBackToPreview();
-  }
   function dataImpTemplateCols(kind) {
     const monthly = ['加班時數', '假日加班時數', '支薪時數', '請假時數', '遲到次數', '全勤', ...PT_HOURS_KEYS, ...KC_HOURLY_ITEMS.map(i => i.hoursKey), '本月備註'];
     const kc = ['帶班數', '帶班班別', '帶班數津貼', '職等', '美語帶班人數', '美語帶班人數津貼', 'Writing人數', 'Writing人數津貼',
@@ -6192,7 +6198,7 @@
     return [...monthly, ...kc, ...empKeys];
   }
   function downloadDataImportTemplate(fmt) {
-    const kind = $('dataImpKind').value, month = $('dataImpMonth').value, campus = $('dataImpCampus').value;
+    const kind = $('dataImpKind').value, month = $('dataImpTplMonth').value, campus = $('dataImpCampus').value;
     const cols = ['員工編號', '員工姓名', '校區', ...dataImpTemplateCols(kind).filter(k => k !== '校區')];
     const defs = dataImpFieldDefs();
     const emps = DATA.employees.filter(e => e['在職狀態'] === '在職' && (campus === 'all' || e['校區'] === campus))
@@ -6230,178 +6236,565 @@
     }
     toast(`已下載範本（${emps.length} 位員工）`, 'success');
   }
-  async function parseDataImport() {
-    let rows;
+  // ── 匯入精靈（V20261220V1600）：① 上傳 ② 欄位對應 ③ 預覽與修改 ④ 確認 ──
+  //   欄位對應的目標 t：
+  //     'skip' 略過｜系統欄位 key（dataImpFieldDefs）｜'month' 月份｜'att' 當月實發全勤獎金
+  //     'item' 其他津貼明細的一個項目（名目 = col.name）｜'check:XXX' 不寫入，只和系統算出的值核對
+  const DATA_IMP_CHECKS = ['津貼合計', '加班費', '支薪金額', '請假扣款', '遲到扣款', '應發薪資', '實領'];
+  // 欄名和系統變數不同時的建議（使用者要在畫面上確認）
+  const DATA_IMP_SUGGEST = [
+    [/^安親帶班人數/, { t: '帶班人數' }],
+    [/總美語|美語總人數/, { t: 'item', name: '同安美語總人數 TA English Total' }],
+    [/^加班(津貼|費)/, { t: 'check:加班費' }],
+    [/^請假扣款/, { t: 'check:請假扣款' }],
+    [/^遲到扣款/, { t: 'check:遲到扣款' }],
+    [/^支薪金額/, { t: 'check:支薪金額' }],
+    [/津貼合計/, { t: 'check:津貼合計' }],
+    [/^應發/, { t: 'check:應發薪資' }],
+    [/^(實領|實發)/, { t: 'check:實領' }],
+    [/^其他扣款/, { t: '扣款' }],
+    [/^外校津貼/, { t: 'item', name: '外校津貼' }],
+    [/^其他獎金/, { t: 'item', name: '其他獎金' }],
+    [/^備註.*(特殊|說明)/, { t: '本月備註' }],
+    [/^備註.*人數/, { t: 'skip', why: '校區人數統計，不影響薪資；要留在薪資條可改連「本月備註」' }]
+  ];
+  let _imp = null;
+  let _impStep = 1;
+  const impNorm = h => String(h == null ? '' : h).replace(/\s+/g, '');
+  const impBlank = v => v == null || String(v).trim() === '';
+  const impNum = v => { const n = Number(String(v).replace(/[,，\s$]/g, '')); return impBlank(v) || isNaN(n) ? null : n; };
+  const impColLetter = i => { let s = ''; i++; while (i) { s = String.fromCharCode(65 + (i - 1) % 26) + s; i = Math.floor((i - 1) / 26); } return s; };
+  const impMonthLabel = m => `${m}（民國${m.slice(0, 3)}年${m.slice(3, 5)}月）`;
+  // 月份：11511、115/11、115年11月、202611、2026-11、Excel 日期 → 11511
+  function impMonth(v) {
+    if (impBlank(v)) return '';
+    let y, m, mt;
+    if (v instanceof Date && !isNaN(v)) { y = v.getFullYear(); m = v.getMonth() + 1; }
+    else if ((mt = String(v).trim().match(/^(\d{3}|\d{4})(\d{2})$/) ||   // 11511、202611
+      String(v).trim().match(/^(?:民國)?\s*(\d{3,4})\s*[\/\-.年]\s*(\d{1,2})(?:\s*月.*|[\/\-.]\d{1,2})?$/))) { y = +mt[1]; m = +mt[2]; }
+    else return null;
+    if (y > 1911) y -= 1911;
+    return m >= 1 && m <= 12 && y >= 100 && y <= 999 ? `${y}${String(m).padStart(2, '0')}` : null;
+  }
+
+  function openDataImport() {
+    if (!currentUser || currentUser.role !== 'owner') { toast('僅老闆可使用資料匯入', 'error'); return; }
+    const def = ($('mgrMonth') && $('mgrMonth').value) || getPrevMonthROC();
+    $('dataImpTplMonth').innerHTML = impMonthOptions(def);
+    const oc = $('ownCampus') && $('ownCampus').value;
+    if (CAMPUS_LIST.includes(oc)) { $('dataImpCampus').value = oc; if (oc === KC_CAMPUS) $('dataImpKind').value = 'monthly'; }
+    $('dataImpOverlay').classList.add('show');
+    impGo(_imp ? Math.min(_impStep, 3) : 1);
+  }
+  function impMonthOptions(sel) {
+    const months = [...new Set([sel, getCurrentMonthROC(), getPrevMonthROC(), ...DATA.salary.map(s => String(s['月份']))].filter(Boolean))].sort().reverse();
+    return months.map(m => `<option value="${m}"${m === sel ? ' selected' : ''}>${impMonthLabel(m)}</option>`).join('');
+  }
+  function closeDataImport(e) { if (e && e.target !== e.currentTarget) return; $('dataImpOverlay').classList.remove('show'); }
+  function resetDataImport() {
+    _imp = null; _dataImpPlan = [];
+    $('dataImpFile').value = ''; $('dataImpText').value = '';
+    impGo(1);
+  }
+
+  // ---------- ① 上傳 ----------
+  async function parseDataImport(file) {
+    let sheets;
     try {
-      const f = $('dataImpFile').files[0];
-      rows = f ? await dataImpReadFile(f) : bulkEmpParseText($('dataImpText').value);
+      if (file && !/\.(csv|tsv|txt)$/i.test(file.name)) {
+        if (typeof XLSX === 'undefined') throw new Error('SheetJS 未載入，無法讀取 Excel');
+        const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+        sheets = wb.SheetNames.map(name => {
+          const ws = wb.Sheets[name];
+          if (!ws || !ws['!ref']) return { name, rows: [] };
+          const range = XLSX.utils.decode_range(ws['!ref']); range.s = { r: 0, c: 0 };   // 從 A1 起算，列號／欄號才會和 Excel 一致
+          return { name, rows: XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '', blankrows: true, range }) };
+        });
+      } else {
+        sheets = [{ name: file ? file.name : '貼上的表格', rows: bulkEmpParseText(file ? bulkEmpDecode(await file.arrayBuffer()) : $('dataImpText').value) || [] }];
+      }
     } catch (e) { toast('讀取失敗：' + e.message, 'error'); return; }
-    rows = (rows || []).filter(r => r && r.some(c => String(c == null ? '' : c).trim() !== ''));
-    if (rows.length < 2) { toast('至少需要標題列＋一列資料', 'error'); return; }
     const defs = dataImpFieldDefs();
-    // 自動找標題列：前 30 列中，含「員工編號／身份證字號／員工姓名」且可辨識欄位最多的那一列（V20261115V1700）
-    let hi = 0, best = -1;
+    sheets.forEach(s => Object.assign(s, impFindHeader(s.rows, defs)));
+    const best = sheets.filter(s => s.score > 0).sort((a, b) => b.score - a.score)[0];
+    if (!best) { toast('找不到標題列：需要有「員工編號」（或身份證字號／員工姓名）欄位，並至少有一列資料', 'error'); return; }
+    _imp = { file: file ? file.name : '貼上的表格', sheets, edits: {}, sel: {}, keepZero: false, onlyChanged: true, month: '' };
+    impUseSheet(best.name);
+    impGo(2);
+  }
+  // 前 30 列中，含員工識別欄、可辨識欄位最多的一列
+  function impFindHeader(rows, defs) {
+    let hi = -1, score = 0;
     rows.slice(0, 30).forEach((r, i) => {
-      const m = r.map(h => dataImpMapHeader(h, defs));
+      const m = (r || []).map(h => dataImpMapHeader(h, defs));
       if (!m.some(k => k && DATA_IMP_MATCH_ONLY.includes(k))) return;
       const n = m.filter(Boolean).length;
-      if (n > best) { best = n; hi = i; }
+      if (n > score) { score = n; hi = i; }
     });
-    const headerRow = rows[hi];
-    const header = headerRow.map(h => dataImpMapHeader(h, defs));
-    const unknown = headerRow.filter((h, i) => String(h).trim() && !header[i]).map(h => String(h).trim());
-    if (!header.some(k => k && ['員工編號', '身份證字號', '員工姓名'].includes(k))) { toast('找不到「員工編號」（或身份證字號／員工姓名）欄位', 'error'); return; }
-    const month = $('dataImpMonth').value;
-    const seen = new Map();
-    let blankRows = 0;
-    _dataImpPlan = rows.slice(hi + 1).map((cells, ri0) => {
-      const ri = ri0 + hi;   // 讓「列」號對應原始資料位置
-      const rec = {}; header.forEach((k, i) => { if (k) rec[k] = cells[i]; });
-      const id = String(rec['員工編號'] == null ? '' : rec['員工編號']).trim().toUpperCase();
-      const idn = String(rec['身份證字號'] == null ? '' : rec['身份證字號']).trim().toUpperCase();
-      const nm = String(rec['員工姓名'] == null ? '' : rec['員工姓名']).trim();
-      if (!id && !idn && !nm) { blankRows++; return null; }   // 沒有員工編號／身份證／姓名 → 空白列，直接刪除不顯示
-      let emp = null, by = '';
-      if (id) { emp = DATA.employees.find(e => String(e['員工編號']).toUpperCase() === id); by = '員工編號'; }
-      if (!emp && idn) { emp = DATA.employees.find(e => String(e['身份證字號'] || '').toUpperCase() === idn); by = '身份證字號'; }
+    return rows.length > hi + 1 ? { hi, score } : { hi, score: 0 };
+  }
+  function impUseSheet(name) {
+    const s = _imp.sheets.find(x => x.name === name), defs = dataImpFieldDefs();
+    _imp.sheet = name; _imp.edits = {}; _imp.sel = {};
+    const data = s.rows.slice(s.hi + 1).map((cells, i) => ({ line: s.hi + 2 + i, cells: cells || [] }));
+    const header = s.rows[s.hi] || [];
+    _imp.cols = header.map((h, i) => ({ i, raw: String(h == null ? '' : h).trim() })).filter(c => c.raw);
+    const idCols = _imp.cols.filter(c => DATA_IMP_MATCH_ONLY.includes(dataImpMapHeader(c.raw, defs)));
+    _imp.rows = data.filter(r => idCols.some(c => !impBlank(r.cells[c.i])));   // 沒有員工編號／身份證／姓名 → 空白列
+    _imp.blank = data.length - _imp.rows.length;
+    impAutoMap(false);
+    const mc = _imp.cols.find(c => c.t === 'month'), cnt = {};
+    if (mc) _imp.rows.forEach(r => { const m = impMonth(r.cells[mc.i]); if (m) cnt[m] = (cnt[m] || 0) + 1; });
+    _imp.month = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || $('dataImpTplMonth').value || getPrevMonthROC();
+  }
+  function impValidTarget(m, defs) {
+    if (!m || !m.t) return false;
+    return ['skip', 'month', 'att'].includes(m.t) || (m.t === 'item' && !!m.name) ||
+      (m.t.startsWith('check:') && DATA_IMP_CHECKS.includes(m.t.slice(6))) || defs.has(m.t);
+  }
+  // 順序：上次記住的對應 → 名稱相同 → 建議（需確認）→ 未對應（需選擇）
+  function impAutoMap(ignoreSaved) {
+    const defs = dataImpFieldDefs(), saved = (!ignoreSaved && DATA.importMappings) || {};
+    const hasMonth = _imp.cols.some(c => /^月份/.test(impNorm(c.raw))), hasAtt = _imp.cols.some(c => impNorm(c.raw) === '全勤');
+    const taken = new Set();
+    _imp.cols.forEach(c => {
+      const n = impNorm(c.raw), vals = _imp.rows.map(r => r.cells[c.i]).filter(v => !impBlank(v));
+      c.filled = vals.length;
+      c.samples = [...new Set(vals.filter(v => impNum(v) !== 0).map(v => v instanceof Date ? bulkEmpYmd(v) : String(v)))].slice(0, 4);
+      c.name = ''; c.why = '';
+      const set = (t, st, name, why) => { c.t = t; c.st = st; c.name = name || ''; c.why = why || ''; };
+      const exact = dataImpMapHeader(c.raw, defs), sug = DATA_IMP_SUGGEST.find(([re]) => re.test(n));
+      if (Object.prototype.hasOwnProperty.call(saved, n) && impValidTarget(saved[n], defs)) set(saved[n].t, 'saved', saved[n].name);
+      else if (/^月份/.test(n)) set('month', 'exact');
+      else if (exact === '全勤獎金' && hasMonth && !hasAtt) set('att', 'suggest', '', '月薪表的全勤獎金通常是當月實發：0 會記為「本月非全勤」，員工的全勤獎金額度不變');
+      else if (exact) set(exact, 'exact');
+      else if (!vals.length) set('skip', 'exact', '', '整欄空白');
+      else if (sug) set(sug[1].t, 'suggest', sug[1].name, sug[1].why);
+      else set('', 'none');
+      // 同一個變數被自動對應兩次 → 後面那欄請使用者決定
+      const key = impTargetKey(c);
+      if (key && taken.has(key)) set('', 'none', '', '已有另一欄連結到同一個變數');
+      else if (key) taken.add(key);
+    });
+  }
+  // 回傳「不可重複」的目標代號；可重複的（略過、核對、本月備註）回傳 null
+  function impTargetKey(c) {
+    if (!c.t || c.t === 'skip' || c.t === '本月備註' || c.t.startsWith('check:')) return null;
+    if (c.t === 'att') return '全勤獎金';
+    return c.t === 'item' ? 'item:' + impNorm(c.name) : c.t;
+  }
+  function impTargetLabel(c) {
+    if (c.t === 'att') return '全勤獎金（當月實發）';
+    if (c.t === 'item') return `其他津貼・${c.name}`;
+    if (c.t === 'month') return '月份';
+    return c.t.startsWith('check:') ? '核對 ' + c.t.slice(6) : c.t;
+  }
+
+  // ---------- ② 欄位對應 ----------
+  function impTargetOptions(sel) {
+    const defs = [...dataImpFieldDefs().entries()];
+    const opt = (v, t) => `<option value="${bulkEmpEsc(v)}"${v === sel ? ' selected' : ''}>${bulkEmpEsc(t)}</option>`;
+    const grp = (label, list) => list.length ? `<optgroup label="${label}">${list.join('')}</optgroup>` : '';
+    const kcKeys = new Set(dataImpTemplateCols('kc'));
+    const emp = defs.filter(([, d]) => d.scope === 'emp');
+    const salKeys = new Set(['底薪', '年資津貼', '主管津貼', '美語人數', '美語津貼', '美語輔導津貼', '數學班人數', '數學班津貼', '帶班人數', '帶班人數津貼', '混班校數', '混班津貼', '數學津貼', '留班獎金', '考試獎金']);
+    return opt('', '— 請選擇 —') + opt('skip', '🚫 略過這一欄') +
+      grp('建立／更新其他津貼項目', [opt('item', '➕ 其他津貼項目（自訂名稱）')]) +
+      grp('對應員工與月份', [...DATA_IMP_MATCH_ONLY.map(k => opt(k, k)), opt('month', '月份')]) +
+      grp('員工資料：薪資組成', [...emp.filter(([k]) => salKeys.has(k)).map(([k]) => opt(k, k)),
+        opt('att', '全勤獎金（當月實發，0＝非全勤）'), opt('全勤獎金', '全勤獎金（員工固定額度）'), opt('其他津貼', '其他津貼（整筆取代合計）')]) +
+      grp('當月薪資紀錄', defs.filter(([, d]) => d.scope === 'sal').map(([k]) => opt(k, k))) +
+      grp('員工資料：其他', emp.filter(([k]) => !salKeys.has(k) && !kcKeys.has(k) && !['全勤獎金', '其他津貼'].includes(k)).map(([k]) => opt(k, k))) +
+      grp('員工資料：美語部項目', emp.filter(([k]) => kcKeys.has(k)).map(([k]) => opt(k, k))) +
+      grp('只核對、不寫入（系統自動計算）', DATA_IMP_CHECKS.map(k => opt('check:' + k, '核對 ' + k)));
+  }
+  function impMapProblems() {
+    const out = {}, seen = new Map(), cols = _imp.cols;
+    cols.forEach(c => {
+      if (c.t === 'item' && !c.name.trim()) { out[c.i] = '請輸入項目名稱'; return; }
+      const k = impTargetKey(c);
+      if (!k) return;
+      if (seen.has(k)) out[c.i] = `和 ${impColLetter(seen.get(k))} 欄連結到同一個變數`;
+      else seen.set(k, c.i);
+    });
+    if (seen.has('其他津貼')) cols.filter(c => c.t === 'item').forEach(c => { out[c.i] = `「其他津貼（整筆取代）」和明細項目不能同時使用`; });
+    return out;
+  }
+  function impRenderMap() {
+    const bad = impMapProblems(), todo = _imp.cols.filter(c => ['suggest', 'none'].includes(c.st)).length;
+    const nBad = Object.keys(bad).length, defs = dataImpFieldDefs();
+    const stTag = c => bad[c.i] ? `<span class="imp-tag err">${bulkEmpEsc(bad[c.i])}</span>`
+      : c.st === 'none' ? '<span class="imp-tag warn">未對應，請選擇</span>'
+      : c.st === 'suggest' ? `<span class="imp-tag warn">建議</span> <button class="btn-mini secondary" data-imp-ok="${c.i}" style="padding:3px 10px;">✓ 採用</button>`
+      : c.st === 'saved' ? '<span class="imp-tag ok">✓ 上次的設定</span>'
+      : c.st === 'manual' ? '<span class="imp-tag ok">✓ 已確認</span>' : '<span class="imp-tag ok">✓ 自動對應</span>';
+    const where = c => {
+      if (!c.t || c.t === 'skip') return '<span class="imp-tag off">不匯入</span>';
+      if (c.t.startsWith('check:')) return '<span class="imp-tag off">只核對</span>';
+      const d = defs.get(c.t);
+      if (c.t === 'month' || (d && d.scope === 'match')) return '<span class="imp-tag off">用來比對</span>';
+      if (d && d.scope === 'sal') return `<span class="imp-tag sal">${_imp.month} 月薪資</span>`;
+      return '<span class="imp-tag">員工資料（每月沿用）</span>' + (c.t === 'att' ? ` <span class="imp-tag sal">${_imp.month} 全勤</span>` : '');
+    };
+    $('dataImpStep2').innerHTML = `
+      <div class="imp-bar">
+        <span>📄 <b>${bulkEmpEsc(_imp.file)}</b></span>
+        ${_imp.sheets.length > 1 ? `<label>工作表 <select id="impSheet">${_imp.sheets.map(s => `<option value="${bulkEmpEsc(s.name)}"${s.name === _imp.sheet ? ' selected' : ''}${s.score ? '' : ' disabled'}>${bulkEmpEsc(s.name)}${s.score ? '' : '（無員工欄位）'}</option>`).join('')}</select></label>` : ''}
+        <label>寫入月份 <select id="impMonthSel">${impMonthOptions(_imp.month)}</select></label>
+        <span>${_imp.rows.length} 位員工、${_imp.cols.length} 欄${_imp.blank ? `（已略過 ${_imp.blank} 列空白列）` : ''}</span>
+      </div>
+      <div class="imp-bar">
+        ${nBad ? `<span class="imp-tag err">${nBad} 欄有衝突</span>` : ''}
+        ${todo ? `<span class="imp-tag warn">還有 ${todo} 欄要確認</span>` : '<span class="imp-tag ok">✓ 所有欄位都已確認</span>'}
+        ${_imp.cols.some(c => c.st === 'suggest') ? '<button class="btn-mini primary" data-imp-all="suggest" style="background:#4338CA;">採用全部建議</button>' : ''}
+        ${_imp.cols.some(c => c.st === 'none') ? '<button class="btn-mini secondary" data-imp-all="none">未對應的全部略過</button>' : ''}
+        <button class="btn-mini secondary" data-imp-all="reset">恢復自動判斷</button>
+      </div>
+      <table class="imp-tbl"><thead><tr>${['欄', 'Excel 欄位', '內容範例', '連結到系統變數', '寫入位置', '狀態'].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>
+      ${_imp.cols.map(c => `<tr class="${bad[c.i] ? 'bad' : ['suggest', 'none'].includes(c.st) ? 'todo' : ''}">
+        <td style="color:#64748B;">${impColLetter(c.i)}</td>
+        <td><b>${bulkEmpEsc(c.raw)}</b></td>
+        <td style="color:#475569;">${c.samples.length ? bulkEmpEsc(c.samples.join('、').slice(0, 60)) : c.filled ? '全部是 0' : '（空白）'}</td>
+        <td><select data-imp-col="${c.i}" aria-label="${bulkEmpEsc(c.raw)} 連結到" style="width:250px;max-width:100%;">${impTargetOptions(c.t)}</select>
+          ${c.t === 'item' ? `<input type="text" data-imp-name="${c.i}" value="${bulkEmpEsc(c.name)}" list="impItemNames" placeholder="項目名稱" aria-label="項目名稱" style="width:250px;max-width:100%;margin-top:4px;display:block;">` : ''}
+          ${c.why ? `<div style="font-size:12px;color:#92400E;margin-top:3px;max-width:340px;">${bulkEmpEsc(c.why)}</div>` : ''}</td>
+        <td>${where(c)}</td><td>${stTag(c)}</td></tr>`).join('')}
+      </tbody></table>
+      <datalist id="impItemNames">${[...new Set([...OTHER_ALLOWANCE_PRESETS, ...DATA.employees.flatMap(e => (e['其他津貼明細'] || []).map(x => x && x.name).filter(Boolean))])].map(n => `<option value="${bulkEmpEsc(n)}">`).join('')}</datalist>`;
+  }
+
+  // ---------- 計算每位員工的變更 ----------
+  function impMergeItems(emp, items) {
+    const list = (Array.isArray(emp['其他津貼明細']) ? emp['其他津貼明細'] : []).map(x => Object.assign({}, x));
+    // 原本只有合計、沒有明細 → 先保留成一筆，避免被新項目蓋掉
+    if (!list.length && Number(emp['其他津貼'])) list.push({ name: '其他津貼（原有）', amount: Number(emp['其他津貼']), note: '' });
+    items.forEach(it => {
+      const at = list.findIndex(x => impNorm(x.name) === impNorm(it.name));
+      if (it.val === 0) { if (at >= 0) list.splice(at, 1); }
+      else if (at >= 0) list[at].amount = it.val;
+      else list.push({ name: it.name, amount: it.val, note: '' });
+    });
+    return list;
+  }
+  // 把一列的變更寫進 emp / sal；預覽試算與正式套用都走這裡，確保結果一致
+  function impApplyRow(emp, sal, p) {
+    p.changes.forEach(c => {
+      if (c.scope === 'item' || c.auto === 'total') return;
+      if (c.scope === 'sal') { sal[c.key] = c.val; return; }
+      emp[c.key] = c.val;
+      if (c.key === '其他津貼' && (emp['其他津貼明細'] || []).length) emp['其他津貼明細'] = c.val ? [{ name: c.header, amount: c.val, note: '' }] : [];
+    });
+    const items = p.changes.filter(c => c.scope === 'item');
+    if (items.length) {
+      emp['其他津貼明細'] = impMergeItems(emp, items.map(c => ({ name: c.key, val: c.val })));
+      emp['其他津貼'] = emp['其他津貼明細'].reduce((t, x) => t + (Number(x.amount) || 0), 0);
+    }
+  }
+  function impAllowTotal(emp, r, sal) {   // 系統的津貼合計：不含底薪、全勤、勞健保補貼
+    const subsidy = ['補貼公會投保勞保', '補貼公會健保自付', '補貼退休金', '補貼健保眷屬'].reduce((t, k) => t + (Number(emp[k]) || 0), 0);
+    return r.allowSum - subsidy + r.otPay + r.payAmt + r.extraMoney + (Number(sal['獎金']) || 0);
+  }
+  function impBuildPlan() {
+    const defs = dataImpFieldDefs(), month = _imp.month, seen = new Map();
+    const clone = o => JSON.parse(JSON.stringify(o));
+    _dataImpPlan = _imp.rows.map(row => {
+      const cell = c => { const k = row.line + ':' + c.i; return k in _imp.edits ? _imp.edits[k] : row.cells[c.i]; };
+      const byT = t => { const c = _imp.cols.find(x => x.t === t); return c ? String(cell(c) == null ? '' : cell(c)).trim() : ''; };
+      const p = { line: row.line, changes: [], errors: [], warns: [], cells: {}, ok: false, selected: false };
+      const id = byT('員工編號').toUpperCase(), idn = byT('身份證字號').toUpperCase(), nm = byT('員工姓名');
+      let emp = null;
+      if (id) { emp = DATA.employees.find(e => String(e['員工編號']).toUpperCase() === id); p.by = '員工編號'; }
+      if (!emp && idn) { emp = DATA.employees.find(e => String(e['身份證字號'] || '').toUpperCase() === idn); p.by = '身份證字號'; }
       if (!emp && nm) {
         const hits = DATA.employees.filter(e => String(e['員工姓名'] || '').trim() === nm);
-        if (hits.length === 1) { emp = hits[0]; by = '員工姓名'; }
-        else if (hits.length > 1) return { line: ri + 2, label: nm, errors: [`同名員工 ${hits.length} 位，請填員工編號`], changes: [], ok: false };
+        if (hits.length === 1) { emp = hits[0]; p.by = '員工姓名'; }
+        else if (hits.length > 1) p.errors.push(`同名員工 ${hits.length} 位，請填員工編號`);
       }
-      const label = emp ? `${emp['員工編號']} ${emp['員工姓名']}` : (id || idn || nm || '（空白）');
-      if (!emp) return { line: ri + 2, label, errors: ['找不到員工'], changes: [], ok: false };
-      if (seen.has(emp['員工編號'])) return { line: ri + 2, label, errors: [`與第 ${seen.get(emp['員工編號'])} 列是同一位員工`], changes: [], ok: false };
-      seen.set(emp['員工編號'], ri + 2);
-      const sal = findSalary(emp['員工編號'], month) || {};
-      const changes = [], errors = [], given = new Set();
-      Object.entries(rec).forEach(([k, v]) => {
-        const d = defs.get(k); if (!d || d.scope === 'match') return;
-        const r = dataImpParseValue(d, v);
+      p.label = emp ? `${emp['員工編號']} ${emp['員工姓名']}` : [id, nm].filter(Boolean).join(' ') || idn;
+      if (!emp) { if (!p.errors.length) p.errors.push('系統找不到這位員工，請先用「批次新增員工」建立'); return p; }
+      p.eid = emp['員工編號'];
+      const mc = _imp.cols.find(c => c.t === 'month');
+      if (mc && !impBlank(cell(mc))) {
+        const m = impMonth(cell(mc));
+        if (m !== month) { p.errors.push(m ? `這列是 ${m} 月，和寫入月份 ${month} 不同` : `月份「${cell(mc)}」無法辨識`); return p; }
+      }
+      if (seen.has(p.eid)) { p.errors.push(`與第 ${seen.get(p.eid)} 列是同一位員工`); return p; }
+      seen.set(p.eid, row.line);
+      const nameDiff = nm && String(emp['員工姓名'] || '').trim() !== nm;
+      if (nameDiff) p.warns.push(`姓名不同：Excel「${nm}」，系統「${emp['員工姓名']}」，確認是同一人再勾選`);
+      if (id && p.by !== '員工編號') p.warns.push(`員工編號 ${id} 不存在，改用${p.by}對應`);
+      if (emp['在職狀態'] !== '在職') p.warns.push(`系統狀態是「${emp['在職狀態']}」`);
+
+      const sal0 = findSalary(p.eid, month) || { '月份': month, '員工編號': p.eid };
+      const given = {}, notes = [], items = [], checks = [];
+      let att = null, excelSum = 0;
+      const allowKeys = new Set(['年資津貼', '主管津貼', '美語津貼', '美語輔導津貼', '數學班津貼', '帶班人數津貼', '混班津貼', '數學津貼', '留班獎金', '考試獎金', '其他津貼', '獎金', '考試津貼', '預繳津貼', ...KC_ALLOW_KEYS]);
+      _imp.cols.forEach(c => {
+        if (!c.t || c.t === 'skip' || c.t === 'month') return;
+        const d = defs.get(c.t), v = cell(c);
+        if (d && d.scope === 'match') return;
+        if (c.t.startsWith('check:')) { const n = impNum(v); if (n != null) { checks.push([c.t.slice(6), n, c.raw]); if (['加班費', '支薪金額'].includes(c.t.slice(6))) excelSum += n; } return; }
+        const numeric = c.t === 'att' || c.t === 'item';
+        const def = numeric ? { type: 'num', min: 0 } : d;
+        const old = c.t === 'att' ? attendanceBonus(emp, sal0)
+          : c.t === 'item' ? Number(((emp['其他津貼明細'] || []).find(x => x && impNorm(x.name) === impNorm(c.name)) || {}).amount) || 0
+          : d.scope === 'sal' ? sal0[d.key] : emp[d.key];
+        const info = p.cells[c.i] = { raw: v instanceof Date ? bulkEmpYmd(v) : v, old, changed: false };
+        const r = dataImpParseValue(def, v);
         if (r.skip) return;
-        if (r.error) { errors.push(`${k}：${r.error}`); return; }
-        given.add(d.key);
-        const old = d.scope === 'sal' ? sal[d.key] : emp[d.key];
-        const same = d.type === 'num' ? (Number(old) || 0) === r.val : String(old == null ? '' : old) === String(r.val);
-        if (!same) changes.push({ scope: d.scope, key: d.key, label: d.label || k, old, val: r.val });
+        if (r.error) { info.error = r.error; p.errors.push(`${c.raw}：${r.error}`); return; }
+        if (def.type === 'num' && (c.t === 'item' || allowKeys.has(c.t))) excelSum += r.val;
+        if (_imp.keepZero && def.type === 'num' && r.val === 0) return;
+        if (c.t === '本月備註') { const t = /^(本月)?備註$/.test(impNorm(c.raw)) ? r.val : `${c.raw.replace(/^備註\s*\d*\s*[.、:：]?\s*/, '')}：${r.val}`; notes.push(t); info.changed = true; return; }
+        const same = def.type === 'num' ? (Number(old) || 0) === r.val : String(old == null ? '' : old) === String(r.val);
+        info.changed = !same;
+        if (c.t === 'att') { att = r.val; return; }
+        if (c.t === 'item') { if (!same) items.push({ scope: 'item', key: c.name.trim(), label: `其他津貼・${c.name.trim()}`, old, val: r.val }); return; }
+        given[d.key] = r.val;
+        if (!same) p.changes.push({ scope: d.scope, key: d.key, label: c.t, old, val: r.val, header: c.raw });
       });
-      // 有改人數／班數、但沒給津貼 → 依公式自動算津貼
-      changes.filter(c => c.scope === 'emp' && ALLOWANCE_AUTO_FORMULA[c.key]).forEach(c => {
-        const spec = ALLOWANCE_AUTO_FORMULA[c.key];
-        if (given.has(spec.moneyKey)) return;
-        const val = spec.moneyKey === '帶班人數津貼' ? computeClassSizeAllowance(c.val, month) : spec.compute(Number(c.val) || 0);
-        if ((Number(emp[spec.moneyKey]) || 0) !== val) changes.push({ scope: 'emp', key: spec.moneyKey, label: spec.moneyKey + '（自動）', old: emp[spec.moneyKey], val });
+      if (notes.length) {
+        const val = notes.join('；'), old = sal0['備註'];
+        if (String(old || '') !== val) p.changes.push({ scope: 'sal', key: '備註', label: '本月備註', old, val });
+      }
+      // 其他津貼明細：改了項目 → 合計一起更新
+      if (items.length) {
+        p.changes.push(...items);
+        const total = impMergeItems(emp, items.map(c => ({ name: c.key, val: c.val }))).reduce((t, x) => t + (Number(x.amount) || 0), 0);
+        if ((Number(emp['其他津貼']) || 0) !== total) p.changes.push({ scope: 'emp', auto: 'total', key: '其他津貼', label: '其他津貼合計（自動）', old: emp['其他津貼'], val: total });
+      }
+      const ot = p.changes.find(c => c.scope === 'emp' && c.key === '其他津貼' && !c.auto);
+      if (ot && (emp['其他津貼明細'] || []).length) p.warns.push(`其他津貼原有 ${emp['其他津貼明細'].length} 筆明細會被一筆「${ot.header}」取代`);
+      // 人數／班數 ↔ 津貼：沒給津貼就依公式算；兩個都給但和公式不同 → 提醒
+      const formula = (k, n) => ALLOWANCE_AUTO_FORMULA[k].moneyKey === '帶班人數津貼' ? computeClassSizeAllowance(n, month) : ALLOWANCE_AUTO_FORMULA[k].compute(Number(n) || 0);
+      Object.keys(ALLOWANCE_AUTO_FORMULA).filter(k => k in given).forEach(k => {
+        const mk = ALLOWANCE_AUTO_FORMULA[k].moneyKey, val = formula(k, given[k]);
+        if (mk in given) { if (given[mk] !== val) p.warns.push(`${mk}：Excel ${fmtNT(given[mk])}，依公式 ${fmtNT(given[k])} 人（班）應為 ${fmtNT(val)}；會寫入 Excel 的值`); }
+        else if (p.changes.some(c => c.key === k) && (Number(emp[mk]) || 0) !== val) p.changes.push({ scope: 'emp', key: mk, label: mk + '（自動）', old: emp[mk], val });
       });
-      return { line: ri + 2, eid: emp['員工編號'], label, by, changes, errors, ok: !errors.length && changes.length > 0, selected: !errors.length && changes.length > 0 };
-    }).filter(Boolean);
-    renderDataImportPreview(unknown, month, blankRows, hi + 1);
+      // 試算：在副本上套用，得到匯入後的薪資
+      const run = withRow => {
+        const e2 = clone(emp), s2 = clone(sal0);
+        if (withRow) impApplyRow(e2, s2, p);
+        return { e2, s2, r: computeRow(e2, s2) };
+      };
+      p.before = run(false).r.net;
+      if (att != null) {   // 當月實發全勤：先算出自動判斷的結果，不同才指定「全勤／非全勤」
+        if (att > 0 && (Number(emp['全勤獎金']) || 0) !== att) p.changes.push({ scope: 'emp', key: '全勤獎金', label: '全勤獎金', old: emp['全勤獎金'], val: att });
+        const { e2, s2 } = run(true);
+        if (attendanceBonus(e2, s2) !== att) p.changes.push({ scope: 'sal', key: '全勤', label: '全勤', old: sal0['全勤'] || '自動', val: att > 0 ? '全勤' : '非全勤' });
+        if (att > 0 && Number(s2['請假時數'])) p.warns.push(`請假 ${s2['請假時數']} 小時但 Excel 仍給全勤獎金 ${fmtNT(att)}`);
+      }
+      const { e2, s2, r } = run(true);
+      p.after = r.net;
+      const sys = { '津貼合計': impAllowTotal(e2, r, s2), '加班費': r.otPay, '支薪金額': r.payAmt, '請假扣款': r.leaveD, '遲到扣款': r.lateD, '應發薪資': r.gross, '實領': r.net };
+      checks.forEach(([k, n, raw]) => {
+        if (n === sys[k]) return;
+        p.warns.push(k === '津貼合計'
+          ? `${raw}：Excel ${fmtNT(n)}，匯入後系統 ${fmtNT(sys[k])}（Excel 各津貼欄加總 ${fmtNT(excelSum)}）`
+          : `${raw}：Excel ${fmtNT(n)}，系統會算成 ${fmtNT(sys[k])}`);
+      });
+      p.ok = !p.errors.length && p.changes.length > 0;
+      p.selected = p.ok && (row.line in _imp.sel ? _imp.sel[row.line] : !nameDiff);
+      return p;
+    });
   }
-  function renderDataImportPreview(unknown, month, blankRows, headerLine) {
-    dataImpBackToPreview();
-    const plan = _dataImpPlan;
-    const okRows = plan.filter(p => p.ok), errRows = plan.filter(p => p.errors.length), noChg = plan.filter(p => !p.errors.length && !p.changes.length);
-    const nChg = okRows.reduce((t, p) => t + p.changes.length, 0);
-    const sum = $('dataImpSummary');
-    sum.style.display = '';
-    sum.innerHTML = `共 <b>${plan.length}</b> 列：<b style="color:#4338CA;">${okRows.length}</b> 位員工有變更（${nChg} 個欄位），` +
-      `<b>${noChg.length}</b> 位沒有變更，<b style="color:#DC2626;">${errRows.length}</b> 列有問題（不會套用）。時數寫入 <b>${month}</b>。` +
-      (headerLine > 1 ? `<br>標題列：第 <b>${headerLine}</b> 列（上方列已略過）` : '') +
-      (blankRows ? `<br>已刪除 <b>${blankRows}</b> 列空白列（沒有員工編號／姓名）` : '') +
-      (unknown.length ? `<br>⚠ 無法辨識、已略過的欄位：${unknown.map(bulkEmpEsc).join('、')}` : '');
-    $('dataImpThead').innerHTML = `<tr style="background:#EEF2FF;">${['', '列', '員工', '對應方式', '變更內容（舊 → 新）', '狀態'].map(h => `<th style="padding:6px 8px;text-align:left;border-bottom:1px solid #c7d2fe;">${h}</th>`).join('')}</tr>`;
-    $('dataImpTbody').innerHTML = plan.map((p, i) => {
-      const chg = p.changes.map(c => `<span style="display:inline-block;margin:1px 4px 1px 0;padding:1px 7px;border-radius:999px;background:${c.scope === 'sal' ? '#FEF3C7' : '#EEF2FF'};">${bulkEmpEsc(c.label)}：${bulkEmpEsc(dataImpFmt(c.old))} → <b>${bulkEmpEsc(dataImpFmt(c.val))}</b></span>`).join('');
-      const st = p.errors.length ? `<span style="color:#DC2626;">✗ ${p.errors.map(bulkEmpEsc).join('；')}</span>` : p.changes.length ? '<span style="color:#059669;">✓ 可套用</span>' : '<span style="color:#94a3b8;">— 無變更</span>';
-      return `<tr style="border-bottom:1px solid #eef2f7;vertical-align:top;">
-        <td style="padding:6px 8px;"><input type="checkbox" data-imp-row="${i}" ${p.ok ? '' : 'disabled'} ${p.selected ? 'checked' : ''}></td>
-        <td style="padding:6px 8px;color:#94a3b8;">${p.line}</td>
-        <td style="padding:6px 8px;white-space:nowrap;">${bulkEmpEsc(p.label)}</td>
-        <td style="padding:6px 8px;white-space:nowrap;color:#64748b;">${p.by || '—'}</td>
-        <td style="padding:6px 8px;">${chg || '<span style="color:#94a3b8;">—</span>'}</td>
-        <td style="padding:6px 8px;">${st}</td></tr>`;
-    }).join('');
-    $('dataImpTbody').querySelectorAll('[data-imp-row]').forEach(cb => cb.addEventListener('change', () => {
-      _dataImpPlan[+cb.dataset.impRow].selected = cb.checked; dataImpSyncBtn();
-    }));
-    dataImpSyncBtn();
-  }
-  function dataImpSyncBtn() {
-    const n = _dataImpPlan.filter(p => p.ok && p.selected).length, b = $('dataImpApplyBtn');
-    b.disabled = !n; b.style.opacity = n ? '1' : '.5'; b.textContent = n ? `✅ 套用 ${n} 位員工的變更` : '✅ 套用變更';
-  }
-  // 匯入前確認頁（V20261115V1700）：列出即將寫入的每位員工、每個欄位
-  let _dataImpBackupName = '';
-  function dataImpBackToPreview() {
-    if (!$('dataImpConfirm')) return;
-    $('dataImpConfirm').style.display = 'none'; $('dataImpStep1').style.display = '';
-    $('dataImpBackBtn').style.display = 'none';
-    const b = $('dataImpApplyBtn'); b.onclick = showDataImportConfirm;
-    if (typeof dataImpSyncBtn === 'function' && _dataImpPlan) dataImpSyncBtn();
-  }
-  async function showDataImportConfirm() {
-    const todo = _dataImpPlan.filter(p => p.ok && p.selected);
-    if (!todo.length) return;
-    const month = $('dataImpMonth').value;
-    const nChg = todo.reduce((t, p) => t + p.changes.length, 0);
-    try { await loadDriveInfo(); } catch (_) {}
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    _dataImpBackupName = `資料匯入前備份_${stamp}.json`;
-    const th = h => `<th style="padding:7px 10px;text-align:left;border-bottom:1px solid #c7d2fe;white-space:nowrap;">${h}</th>`;
-    const td = (v, st = '') => `<td style="padding:6px 10px;${st}">${v}</td>`;
-    const body = todo.map(p => p.changes.map((c, j) => `<tr style="border-bottom:1px solid #eef2f7;${j === 0 ? 'border-top:2px solid #e0e7ff;' : ''}">
-        ${j === 0 ? `<td rowspan="${p.changes.length}" style="padding:6px 10px;vertical-align:top;white-space:nowrap;font-weight:600;">${bulkEmpEsc(p.label)}</td>` : ''}
-        ${td(bulkEmpEsc(c.label), 'white-space:nowrap;')}
-        ${td(c.scope === 'sal' ? `<span style="background:#FEF3C7;padding:1px 7px;border-radius:999px;">${month} 月薪資</span>` : '<span style="background:#EEF2FF;padding:1px 7px;border-radius:999px;">員工資料</span>', 'white-space:nowrap;')}
-        ${td(bulkEmpEsc(dataImpFmt(c.old)), 'color:#94a3b8;text-align:right;')}
-        ${td('→', 'color:#94a3b8;')}
-        ${td('<b>' + bulkEmpEsc(dataImpFmt(c.val)) + '</b>', 'text-align:right;color:#4338CA;')}</tr>`).join('')).join('');
-    $('dataImpConfirm').innerHTML = `
-      <div style="background:#ECFDF5;border-left:3px solid #059669;padding:10px 12px;border-radius:6px;font-size:13px;color:#065F46;line-height:1.8;margin-bottom:12px;">
-        📋 <b>即將匯入的資料</b>：<b>${todo.length}</b> 位員工、共 <b>${nChg}</b> 個欄位；本月欄位寫入 <b>${month}</b>。請確認無誤後按「✅ 確認匯入」。<br>
-        ① 先備份到：${bulkEmpEsc(driveWhereLine('Kidcastle_Backups', _dataImpBackupName))}<br>
-        ② 再寫入：${bulkEmpEsc(driveDataLine())}
+  const impTodo = () => _dataImpPlan.filter(p => p.ok && p.selected);
+
+  // ---------- ③ 預覽與修改 ----------
+  function impRenderPreview() {
+    impBuildPlan();
+    const plan = _dataImpPlan, defs = dataImpFieldDefs();
+    const all = _imp.cols.filter(c => c.t && c.t !== 'skip' && c.t !== 'month' && !c.t.startsWith('check:') && !(defs.get(c.t) && defs.get(c.t).scope === 'match'));
+    const cols = _imp.onlyChanged ? all.filter(c => plan.some(p => (p.cells[c.i] && (p.cells[c.i].changed || p.cells[c.i].error)) || (p.line + ':' + c.i) in _imp.edits)) : all;
+    const okN = plan.filter(p => p.ok).length, errN = plan.filter(p => p.errors.length).length, warnN = plan.filter(p => p.warns.length).length;
+    const old = $('dataImpStep3').querySelector('.imp-scroll'), pos = old ? [old.scrollLeft, old.scrollTop] : [0, 0];
+    $('dataImpStep3').innerHTML = `
+      <div class="imp-bar">
+        <span>寫入 <b>${impMonthLabel(_imp.month)}</b></span>
+        <span class="imp-tag ok">${okN} 位有變更</span>
+        <span class="imp-tag off">${plan.length - okN - errN} 位沒有變更</span>
+        ${errN ? `<span class="imp-tag err">${errN} 列有錯誤（不會匯入）</span>` : ''}
+        ${warnN ? `<span class="imp-tag warn">${warnN} 位有提醒</span>` : ''}
+        <label><input type="checkbox" id="impOnlyChanged" ${_imp.onlyChanged ? 'checked' : ''}> 只顯示有變更的欄位（${cols.length}／${all.length}）</label>
+        <label><input type="checkbox" id="impKeepZero" ${_imp.keepZero ? 'checked' : ''}> Excel 的 0 視為不變</label>
       </div>
-      <div style="overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;">
-        <thead><tr style="background:#EEF2FF;">${['員工', '欄位', '寫入位置', '目前', '', '匯入後'].map(th).join('')}</tr></thead>
-        <tbody>${body}</tbody></table></div>`;
-    $('dataImpStep1').style.display = 'none'; $('dataImpConfirm').style.display = '';
-    $('dataImpBackBtn').style.display = '';
-    const b = $('dataImpApplyBtn'); b.textContent = `✅ 確認匯入（${todo.length} 位、${nChg} 欄）`; b.onclick = applyDataImport;
-    $('dataImpConfirm').scrollIntoView({ block: 'start' });
+      <div class="imp-box">格子內是<b>匯入後的值</b>，可以直接修改；下方小字是系統目前的值，藍框表示會變更。清空格子＝不變。這裡的修改不會動到原本的 Excel。</div>
+      <div class="imp-scroll"><table class="imp-tbl imp-grid"><thead><tr>
+        <th class="who"><label><input type="checkbox" id="impSelAll" ${okN && impTodo().length === okN ? 'checked' : ''} ${okN ? '' : 'disabled'}> 員工</label></th>
+        <th>實領 <small>目前 → 匯入後</small></th><th>提醒</th>
+        ${cols.map(c => `<th>${bulkEmpEsc(impTargetLabel(c))}<small>${impColLetter(c.i)}・${bulkEmpEsc(c.raw)}</small></th>`).join('')}</tr></thead><tbody>
+      ${plan.map(p => `<tr class="${p.errors.length ? 'bad' : ''}">
+        <td class="who"><label><input type="checkbox" data-imp-row="${p.line}" ${p.ok ? '' : 'disabled'} ${p.selected ? 'checked' : ''}> <b>${bulkEmpEsc(p.label)}</b></label><div class="imp-old" style="text-align:left;">第 ${p.line} 列${p.ok ? `・${p.changes.length} 項變更` : p.errors.length ? '' : '・沒有變更'}</div></td>
+        <td style="white-space:nowrap;">${p.after == null ? '—' : p.before === p.after ? fmtNT(p.after) : `<span style="color:#64748B;">${fmtNT(p.before)}</span> → <b>${fmtNT(p.after)}</b>`}</td>
+        <td class="imp-warn">${p.errors.map(e => `<div class="imp-err">✗ ${bulkEmpEsc(e)}</div>`).join('')}${p.warns.map(w => `<div>⚠ ${bulkEmpEsc(w)}</div>`).join('')}</td>
+        ${cols.map(c => { const x = p.cells[c.i]; if (!x) return '<td></td>';
+          return `<td><input type="text" data-imp-cell="${p.line}:${c.i}" class="${x.error ? 'err' : x.changed ? 'chg' : ''}" value="${bulkEmpEsc(x.raw == null ? '' : x.raw)}" aria-label="${bulkEmpEsc(p.label + ' ' + c.raw)}"><div class="imp-old">${x.changed ? bulkEmpEsc(dataImpFmt(c.t === '本月備註' ? (x.old || '') : x.old)) : '&nbsp;'}</div></td>`; }).join('')}</tr>`).join('')}
+      </tbody></table></div>`;
+    const sc = $('dataImpStep3').querySelector('.imp-scroll'); sc.scrollLeft = pos[0]; sc.scrollTop = pos[1];
+    impSyncFoot();
+  }
+
+  // ---------- ④ 確認 ----------
+  let _dataImpBackupName = '', _impConfirmed = '';
+  const impSig = () => JSON.stringify(impTodo().map(p => [p.eid, p.changes]));
+  async function impRenderConfirm() {
+    try { await loadDriveInfo(); } catch (_) {}
+    impBuildPlan();   // 用最新資料重算（預覽期間雲端可能已同步）
+    const todo = impTodo(), month = _imp.month;
+    _impConfirmed = impSig();
+    const nChg = todo.reduce((t, p) => t + p.changes.length, 0), nWarn = todo.filter(p => p.warns.length).length;
+    const skipped = _dataImpPlan.filter(p => (p.ok && !p.selected) || p.errors.length);
+    _dataImpBackupName = `資料匯入前備份_${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.json`;
+    $('dataImpStep4').innerHTML = `
+      <div class="imp-box" style="background:#ECFDF5;color:#065F46;">
+        即將更新 <b>${todo.length}</b> 位員工、<b>${nChg}</b> 個欄位，寫入 <b>${impMonthLabel(month)}</b>。<br>
+        「員工資料」的欄位之後每個月都會沿用，「${month} 月薪資」的欄位只影響當月。<br>
+        先備份到：${bulkEmpEsc(driveWhereLine('Kidcastle_Backups', _dataImpBackupName))}<br>
+        再寫入：${bulkEmpEsc(driveDataLine())}
+      </div>
+      ${nWarn ? `<div class="imp-box" style="background:#FFFBEB;color:#92400E;"><b>⚠ ${nWarn} 位員工有提醒，請再看一次：</b>${todo.filter(p => p.warns.length).map(p => `<div><b>${bulkEmpEsc(p.label)}</b>　${p.warns.map(bulkEmpEsc).join('；')}</div>`).join('')}</div>` : ''}
+      ${skipped.length ? `<div class="imp-box"><b>不會匯入 ${skipped.length} 列：</b>${skipped.map(p => `${bulkEmpEsc(p.label)}（${p.errors.length ? p.errors.map(bulkEmpEsc).join('；') : '未勾選'}）`).join('、')}</div>` : ''}
+      <table class="imp-tbl"><thead><tr>${['員工', '系統變數', '寫入位置', '目前', '匯入後'].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>
+      ${todo.map(p => p.changes.map((c, j) => `<tr>
+        ${j ? '' : `<td rowspan="${p.changes.length}"><b>${bulkEmpEsc(p.label)}</b><div class="imp-old" style="text-align:left;">實領 ${fmtNT(p.before)} → ${fmtNT(p.after)}</div></td>`}
+        <td>${bulkEmpEsc(c.label)}</td>
+        <td><span class="imp-tag ${c.scope === 'sal' ? 'sal' : ''}">${c.scope === 'sal' ? month + ' 月薪資' : '員工資料'}</span></td>
+        <td style="color:#64748B;">${bulkEmpEsc(dataImpFmt(c.old))}</td>
+        <td><b style="color:#4338CA;">${bulkEmpEsc(dataImpFmt(c.val))}</b></td></tr>`).join('')).join('')}
+      </tbody></table>
+      <label style="display:block;margin-top:12px;font-size:13px;color:#475569;"><input type="checkbox" id="impRemember" checked> 記住這次的欄位對應，下次上傳相同欄名時自動套用</label>`;
+    impSyncFoot();
   }
   async function applyDataImport() {
-    const todo = _dataImpPlan.filter(p => p.ok && p.selected);
+    if (_persistInFlight) { toast('系統正在同步其他變更，請稍候幾秒再按一次', 'error'); return; }
+    impBuildPlan();
+    if (impSig() !== _impConfirmed) { toast('雲端資料剛剛有更新，已重新計算，請再確認一次', 'error'); await impRenderConfirm(); return; }
+    const todo = impTodo();
     if (!todo.length) return;
-    const month = $('dataImpMonth').value;
-    const nChg = todo.reduce((t, p) => t + p.changes.length, 0);
-    const impBackupName = _dataImpBackupName || `資料匯入前備份_${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.json`;
-    showLoadingOverlay(`☁ 正在備份到 ${driveWhereLine('Kidcastle_Backups', impBackupName)}…`);
+    const month = _imp.month, nChg = todo.reduce((t, p) => t + p.changes.length, 0), remember = $('impRemember').checked;
+    const where = driveWhereLine('Kidcastle_Backups', _dataImpBackupName), snapshot = JSON.stringify(DATA);
+    clearTimeout(_persistTimer);
+    _persistInFlight = true;   // 匯入期間暫停自動同步，避免 DATA 被換掉
+    let stage = '備份';
     try {
-      await cloudPost('backup', { folder: 'Kidcastle_Backups', filename: impBackupName, mime: 'application/json',
-        contentBase64: utf8ToBase64(JSON.stringify(DATA)) });
-    } catch (e) { hideLoadingOverlay(); toast(`備份失敗，已取消匯入（${driveWhereLine('Kidcastle_Backups', impBackupName)}）：` + e.message, 'error'); return; }
-    if (!DATA.ownerBaseline) DATA.ownerBaseline = {};
-    todo.forEach(p => {
-      const emp = findEmployee(p.eid); if (!emp) return;
-      let sal = null;
-      p.changes.forEach(c => {
-        if (c.scope === 'emp') emp[c.key] = c.val;
-        else { sal = sal || ensureSalaryRecord(p.eid, month); sal[c.key] = c.val; }
+      showLoadingOverlay(`☁ 正在備份到 ${where}…`);
+      await cloudPost('backup', { folder: 'Kidcastle_Backups', filename: _dataImpBackupName, mime: 'application/json', contentBase64: utf8ToBase64(snapshot) });
+      stage = '寫入';
+      DATA = JSON.parse(snapshot);
+      if (!DATA.ownerBaseline) DATA.ownerBaseline = {};
+      todo.forEach(p => {
+        const emp = findEmployee(p.eid), sal = ensureSalaryRecord(p.eid, month);
+        impApplyRow(emp, sal, p);
+        computeRow(emp, sal);
+        if (p.changes.some(c => c.scope !== 'sal')) DATA.ownerBaseline[p.eid] = JSON.parse(JSON.stringify(emp));
       });
-      if (p.changes.some(c => c.scope === 'emp')) DATA.ownerBaseline[p.eid] = JSON.parse(JSON.stringify(emp));
-      const s2 = findSalary(p.eid, month); if (s2) { try { computeRow(emp, s2); } catch (_) {} }
-    });
-    showLoadingOverlay('☁ 正在寫入雲端…');
-    try { await doPersistNow(); } finally { hideLoadingOverlay(); }
+      if (remember) {
+        DATA.importMappings = Object.assign({}, DATA.importMappings);
+        // 整欄空白的不記住，否則之後有內容時會被默默略過
+        _imp.cols.filter(c => c.filled || c.st === 'manual').forEach(c => { DATA.importMappings[impNorm(c.raw)] = c.t === 'item' ? { t: 'item', name: c.name.trim() } : { t: c.t }; });
+      }
+      showLoadingOverlay('☁ 正在寫入雲端…');
+      const j = await cloudPost('write', { data: DATA });
+      _lastCloudTs = j.ts || '';
+    } catch (e) {
+      DATA = JSON.parse(snapshot);   // 失敗 → 畫面上的資料也還原
+      toast(stage === '備份' ? `備份失敗，已取消匯入，資料沒有更動：${e.message}`
+        : `寫入雲端失敗，畫面資料已還原：${e.message}\n請按「重新整理」確認雲端內容。備份檔：${where}`, 'error');
+      return;
+    } finally {
+      _persistInFlight = false;
+      hideLoadingOverlay();
+      if (_persistAgainAfter) { _persistAgainAfter = false; persistData(); }
+    }
     appendLog({
       time: nowTimestamp(), user: currentUser ? currentUser.fullName : '系統',
-      text: `📥 資料匯入（${month}）：${todo.length} 位員工、${nChg} 個欄位 — ${todo.slice(0, 10).map(p => p.label).join('、')}${todo.length > 10 ? '…' : ''}（寫入：${driveDataLine()}；已備份：${driveWhereLine('Kidcastle_Backups', impBackupName)}）`
+      text: `📥 資料匯入（${month}）：${todo.length} 位員工、${nChg} 個欄位 — ${todo.slice(0, 10).map(p => p.label).join('、')}${todo.length > 10 ? '…' : ''}（寫入：${driveDataLine()}；已備份：${where}）`
     });
-    [renderOwnerTable, renderManagerTable, renderPayslip, renderDashboard].forEach(fn => { try { fn(); } catch (_) {} });
-    toast(`✓ 已匯入 ${todo.length} 位員工的資料\n備份檔：${driveWhereLine('Kidcastle_Backups', impBackupName)}`, 'success');
+    [renderOwnerTable, populateManagerSelectors, renderManagerTable, populatePayslipSelectors, renderPayslip, populateDashMonth, renderDashboard].forEach(fn => { try { fn(); } catch (_) {} });
+    toast(`✓ 已匯入 ${todo.length} 位員工的資料（${month}）\n備份檔：${where}`, 'success');
     resetDataImport();
     closeDataImport();
   }
+
+  // ---------- 步驟切換與事件 ----------
+  function impMapBlocked() {
+    if (Object.keys(impMapProblems()).length) return '有欄位衝突，請先修正紅色的列';
+    const n = _imp.cols.filter(c => ['suggest', 'none'].includes(c.st)).length;
+    if (n) return `還有 ${n} 欄要確認（黃色的列）`;
+    if (!_imp.cols.some(c => DATA_IMP_MATCH_ONLY.includes(c.t))) return '至少要有一欄連結到員工編號、身份證字號或員工姓名';
+    return '';
+  }
+  async function impGo(step) {
+    if (step > 1 && !_imp) step = 1;
+    if (step > 2) { const why = impMapBlocked(); if (why) { toast(why, 'error'); step = 2; } }
+    if (step === 4) { impBuildPlan(); if (!impTodo().length) { toast('沒有勾選要匯入的變更', 'error'); step = 3; } }
+    _impStep = step;
+    [1, 2, 3, 4].forEach(i => { $('dataImpStep' + i).style.display = i === step ? '' : 'none'; });
+    $('dataImpBody').scrollTop = 0;
+    if (step === 2) impRenderMap();
+    if (step === 3) impRenderPreview();
+    impSyncFoot();
+    if (step === 4) { $('dataImpStep4').innerHTML = ''; await impRenderConfirm(); }
+  }
+  function impSyncFoot() {
+    const n = _imp && _impStep > 2 ? impTodo().length : 0, next = $('dataImpNextBtn');
+    document.querySelectorAll('#dataImpSteps button').forEach(b => {
+      const s = +b.dataset.impStep; b.classList.toggle('on', s === _impStep); b.disabled = s > 1 && !_imp;
+    });
+    $('dataImpBackBtn').style.display = _impStep > 1 ? '' : 'none';
+    next.style.display = _impStep > 1 ? '' : 'none';
+    next.disabled = _impStep > 2 && !n; next.style.opacity = next.disabled ? '.5' : '1';
+    next.textContent = _impStep === 4 ? `✅ 確認匯入 ${n} 位員工` : _impStep === 3 ? `下一步：確認 ${n} 位員工 →` : '下一步：預覽 →';
+  }
+  (function wireDataImport() {
+    const ov = $('dataImpOverlay'), drop = $('dataImpDrop'), file = $('dataImpFile');
+    if (!ov) return;
+    const take = f => { if (f) parseDataImport(f); };
+    drop.addEventListener('click', () => file.click());
+    drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); file.click(); } });
+    file.addEventListener('change', () => { take(file.files[0]); file.value = ''; });
+    // 整個視窗都接受拖放，避免放偏時瀏覽器直接開啟檔案
+    ov.addEventListener('dragover', e => { e.preventDefault(); if (_impStep === 1) drop.classList.add('over'); });
+    ov.addEventListener('dragleave', () => drop.classList.remove('over'));
+    ov.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); if (_impStep === 1) take(e.dataTransfer.files[0]); });
+    $('dataImpBackBtn').addEventListener('click', () => impGo(_impStep - 1));
+    $('dataImpNextBtn').addEventListener('click', () => _impStep === 4 ? applyDataImport() : impGo(_impStep + 1));
+    // 掛在內層：外層遮罩收不到點擊（.small-modal 會 stopPropagation）
+    ov.querySelector('.small-modal').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.impStep) { impGo(+b.dataset.impStep); return; }
+      if (b.dataset.impOk) { _imp.cols.find(c => c.i === +b.dataset.impOk).st = 'manual'; impRenderMap(); }
+      if (b.dataset.impAll === 'suggest') { _imp.cols.forEach(c => { if (c.st === 'suggest') c.st = 'manual'; }); impRenderMap(); }
+      if (b.dataset.impAll === 'none') { _imp.cols.forEach(c => { if (c.st === 'none') { c.t = 'skip'; c.st = 'manual'; c.why = ''; } }); impRenderMap(); }
+      if (b.dataset.impAll === 'reset') { impAutoMap(true); impRenderMap(); }
+    });
+    ov.addEventListener('change', e => {
+      const el = e.target, d = el.dataset;
+      if (el.id === 'impSheet') { impUseSheet(el.value); impRenderMap(); }
+      else if (el.id === 'impMonthSel') { _imp.month = el.value; impRenderMap(); }
+      else if (d.impCol) {
+        const c = _imp.cols.find(x => x.i === +d.impCol);
+        c.t = el.value; c.st = el.value ? 'manual' : 'none'; c.why = '';
+        c.name = c.t === 'item' ? (c.name || c.raw) : '';
+        impRenderMap();
+      }
+      else if (d.impName) { const c = _imp.cols.find(x => x.i === +d.impName); c.name = el.value.trim(); c.st = 'manual'; setTimeout(impRenderMap, 0); }
+      else if (el.id === 'impOnlyChanged') { _imp.onlyChanged = el.checked; impRenderPreview(); }
+      else if (el.id === 'impKeepZero') { _imp.keepZero = el.checked; impRenderPreview(); }
+      else if (el.id === 'impSelAll') { _dataImpPlan.forEach(p => { if (p.ok) _imp.sel[p.line] = el.checked; }); impRenderPreview(); }
+      else if (d.impRow) { _imp.sel[+d.impRow] = el.checked; impRenderPreview(); }
+      else if (d.impCell) {
+        _imp.edits[d.impCell] = el.value;
+        setTimeout(() => {   // 等焦點移到下一格再重畫，並還原焦點
+          const f = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.impCell : '';
+          if (_impStep !== 3) return;
+          impRenderPreview();
+          const n = f && ov.querySelector(`[data-imp-cell="${f}"]`); if (n) { n.focus(); n.select(); }
+        }, 0);
+      }
+    });
+  })();
 
   // ==========================================================================
   // ♻ 叫回校區資料（V20261115V1900）：從備份檔把某校區的員工＋薪資紀錄放回主資料
@@ -12058,6 +12451,16 @@
   // ── 版本與修改記錄 ──────────────────────────────────────────────
   // 每次修改系統：在陣列「最上面」新增一筆。版本格式 VyyyymmddVhhmm（例：V20261009V2100 = 2026/10/09 21:00）
   const APP_CHANGELOG = [
+    {
+      version: 'V20261220V1600', date: '2026-12-20 16:00',
+      changes: [
+        '📥 資料匯入改為四個步驟：① 上傳（可拖放）→ ② 欄位對應 → ③ 預覽與修改 → ④ 確認匯入；不用範本，直接上傳每月薪資 Excel 即可',
+        '欄位對應：每一欄可連結到現有變數、建立／更新「其他津貼」項目、只核對不寫入，或略過；名稱不同的欄位會給建議，確認後記住，下次自動套用',
+        '自動讀取 Excel 的「月份」欄；月份不同的列不會匯入',
+        '預覽可直接改數值，並顯示每位員工實領的變化；人數津貼與公式不同、津貼合計不符、姓名不同、請假仍給全勤時會提醒',
+        '修正：寫入雲端失敗時不再顯示匯入成功，會還原畫面資料並提示'
+      ]
+    },
     {
       version: 'V20261124V1500', date: '2026-11-24 15:00',
       changes: [
