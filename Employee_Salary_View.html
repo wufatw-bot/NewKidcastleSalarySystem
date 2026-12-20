@@ -175,6 +175,7 @@ header .sub { font-size:14px; opacity:.9; margin-top:4px; }
   </div>
 </div>
 
+<script src="seg_pay.js?v=20261220V2030"></script>
 <script>
 const CLOUD_URL = 'https://script.google.com/macros/s/AKfycbxipSVJFWZTjy5Kw8JcHYukt9NLPY2p2Z88hNOV-sIe1M82wY1SsGYFXjrRr6sfXYc/exec';
 let DATA = null;
@@ -399,6 +400,8 @@ function renderPayslip() {
   const lateCnt = Number(sal['遲到次數'])||0;
   const lateD = lateCnt * Number(FC('LATE_FEE'));
 
+  const seg = sal['員工編號'] ? SegPay.compute(DATA.segPay, month, emp, SegPay.fixedPay(emp, attBonus)) : null;   // 到離職比例／學期班・寒假班分段
+
   const fixed = [
     ['底薪 Base', emp['底薪']],
     ['全勤獎金 Attendance', attBonus],
@@ -420,6 +423,7 @@ function renderPayslip() {
     ['考試津貼 Exam Allowance', sal['考試津貼']],
     ['預繳津貼 Prepay Allowance', sal['預繳津貼']],
     ['獎金 Bonus', sal['獎金']],
+    [SegPay.ROW_LABEL + ' Proration', seg ? seg.adj : 0],
     // 以下為人數資訊欄，不計入金額
     ['安親人數 (人)', sal['安親人數']],
     ['混班數', sal['混班數']]
@@ -479,6 +483,7 @@ function renderPayslip() {
       <div class="${isVarZero?'all-zero':''}"><span>小計 (B)</span><span class="val">${fmtNT(subB)}</span></div>
       <div class="deduct ${isDedZero?'all-zero':''}"><span>小計 (C)</span><span class="val">${fmtNT(subC)}</span></div>
     </div>
+    ${SegPay.html(seg)}
     <div class="ps-cash-row${cashClass}">
       <div class="lbl">小計 (D) · 現金給付 Cash Payment</div>
       <div class="val">NT$ ${fmtNT(subD)}</div>
@@ -516,7 +521,7 @@ document.addEventListener('keydown', e => {
   }
 });
 </script>
-<div style="position:fixed;right:12px;bottom:10px;z-index:9999;font:700 12px 'Courier New',monospace;color:#475569;background:rgba(255,255,255,.85);padding:3px 9px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.12)" title="版本（修改記錄請見主系統右下角）">V20261013V2045</div>
+<div style="position:fixed;right:12px;bottom:10px;z-index:9999;font:700 12px 'Courier New',monospace;color:#475569;background:rgba(255,255,255,.85);padding:3px 9px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.12)" title="版本（修改記錄請見主系統右下角）">V20261220V2030</div>
 <!-- 👁 密碼顯示／隱藏按鈕：自動加到每一個密碼欄位（含之後才產生的欄位） -->
 <style>
   .pwd-eye-wrap { position: relative; vertical-align: middle; max-width: 100%; }

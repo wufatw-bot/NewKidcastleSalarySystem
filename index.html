@@ -7,6 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🏰%3C/text%3E%3C/svg%3E">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="seg_pay.js?v=20261220V2030"></script>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   :root {
@@ -2563,6 +2564,9 @@
         <a class="btn-mini primary" href="Formula_Settings.html" target="_blank" style="background:linear-gradient(135deg,#0EA5E9,#0369A1);text-decoration:none;display:inline-flex;align-items:center;">
           📐 薪資公式設定
         </a>
+        <button class="btn-mini primary" style="background:linear-gradient(135deg,#14B8A6,#0F766E);" onclick="openSegPay()">
+          📅 分段計薪設定（到職比例／寒假班）
+        </button>
         <button class="btn-mini primary" style="background:linear-gradient(135deg,#334155,#0F172A);" onclick="openVarMap()">
           🗺 變數關係圖
         </button>
@@ -2898,6 +2902,32 @@
     .imp-warn { color: #92400E; font-size: 12px; line-height: 1.6; min-width: 260px; }
     .imp-err { color: #B91C1C; }
   </style>
+  <!-- 📅 分段計薪設定 -->
+  <style>
+    #segOverlay .small-modal { width: min(1180px, 96vw); max-width: none; max-height: 94vh; display: flex; flex-direction: column; }
+    #segOverlay .body { overflow: auto; flex: 1; }
+    #segOverlay .seg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 10px 0 14px; }
+    #segOverlay .seg-grid label { font-size: 12px; color: #475569; display: block; }
+    #segOverlay input:not([type=checkbox]), #segOverlay select, #segOverlay textarea { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 7px 9px; border: 1.5px solid #E2E8F0; border-radius: 8px; font: 14px inherit; font-family: inherit; background: #fff; }
+    #segOverlay h3 { font-size: 15px; margin: 18px 0 4px; color: #0F766E; }
+    #segOverlay .imp-tbl input:not([type=checkbox]) { width: 104px; margin: 0; text-align: right; }
+    #segOverlay .imp-tbl td { vertical-align: middle; white-space: nowrap; }
+    #segOverlay .imp-tbl td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  </style>
+  <div class="small-modal-overlay" id="segOverlay" onclick="closeSegPay(event)">
+    <div class="small-modal" onclick="event.stopPropagation()">
+      <div class="head" style="background:linear-gradient(135deg,#14B8A6,#0F766E);">
+        <div class="icon-l">📅</div><h2>分段計薪設定 — 到職比例、學期班／寒假班</h2>
+        <button class="close" onclick="closeSegPay()" aria-label="關閉">✕</button>
+      </div>
+      <div class="body" id="segBody"></div>
+      <div class="foot">
+        <button class="btn-mini secondary" onclick="closeSegPay()">取消</button>
+        <button class="btn-mini primary" id="segSaveBtn" style="background:linear-gradient(135deg,#14B8A6,#0F766E);" onclick="saveSegPay()">💾 儲存設定</button>
+      </div>
+    </div>
+  </div>
+
   <div class="small-modal-overlay" id="dataImpOverlay" onclick="closeDataImport(event)">
     <div class="small-modal" onclick="event.stopPropagation()">
       <div class="head" style="background:linear-gradient(135deg,#6366F1,#4338CA);">
@@ -6238,6 +6268,7 @@
     [/^請假扣款/, { t: 'check:請假扣款' }],
     [/^遲到扣款/, { t: 'check:遲到扣款' }],
     [/^支薪金額/, { t: 'check:支薪金額' }],
+    [/^(學期班薪資|寒假班薪資|比例計薪調整)/, { t: 'skip', why: '系統自動計算；要改請到「📅 分段計薪設定」' }],
     [/津貼合計/, { t: 'check:津貼合計' }],
     [/^應發/, { t: 'check:應發薪資' }],
     [/^(實領|實發)/, { t: 'check:實領' }],
@@ -7331,7 +7362,12 @@
 
     const bonus = Number(sal['獎金']) || 0;
     const deduct = Number(sal['扣款']) || 0;
-    const gross = base + attBonus + allowSum + otPay + payAmt + extraMoney + bonus - leaveD - lateD - deduct;
+    // 到離職比例／學期班・寒假班分段：只調整固定月薪（底薪＋全勤＋津貼，不含勞健保補貼）
+    const subsidy = ['補貼公會投保勞保','補貼公會健保自付','補貼退休金','補貼健保眷屬'].reduce((t, k) => t + (Number(emp[k]) || 0), 0);
+    const fixedPay = base + attBonus + allowSum - subsidy;
+    const seg = SegPay.compute(DATA && DATA.segPay, sal['月份'], emp, fixedPay);
+    const segAdj = seg ? seg.adj : 0;
+    const gross = base + attBonus + allowSum + segAdj + otPay + payAmt + extraMoney + bonus - leaveD - lateD - deduct;
     const labor = Number(emp['勞保自付']) || 0;
     const health = Number(emp['健保自付']) || 0;
     const healthDep = Number(emp['健保眷屬自付']) || 0;  // 健保眷屬扣款 (扣薪 mode)
@@ -7347,7 +7383,12 @@
     sal['請假扣款'] = leaveD;
     sal['遲到扣款'] = lateD;
 
-    return { hourly, otPay, payAmt, leaveD, lateD, attBonus, extraMoney, allowSum, gross, totalDeduct, cashPay, net };
+    return { hourly, otPay, payAmt, leaveD, lateD, attBonus, extraMoney, allowSum, fixedPay, seg, segAdj, gross, totalDeduct, cashPay, net };
+  }
+
+  // Excel 匯出：學期班薪資（沒有分段時＝在職期間薪資）、寒假班薪資、調整額；整月照原月薪的人留白
+  function segExportCells(r) {
+    return r.seg ? [r.seg.parts[0].amount, r.seg.parts[1] ? r.seg.parts[1].amount : '', r.seg.adj] : ['', '', ''];
   }
 
   // Helper: convert "同安校區" → "同安" so we can compare with employee 校區 field
@@ -7527,6 +7568,7 @@
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f8fafc;border-left:3px solid #4472C4;">${info}</table>
     ${section('① 約定薪資結構 Fixed', '#4472C4', '#f8fafc', d.fixed, '小計 (A)', d.subA)}
     ${section('② 非固定支付 Variable', '#4472C4', '#f8fafc', d.variable, '小計 (B)', d.subB)}
+    ${SegPay.html(d.seg)}
     ${section('③ 應代扣項目 Deductions', '#C62828', '#FEF2F2', d.deductions, '小計 (C)', d.subC)}
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:12px;background:#DBEAFE;border-left:4px solid #3B82F6;">
       <tr><td style="padding:10px 12px;font-weight:700;color:#1E3A8A;font-size:14px;">本月應得總金額 (A)+(B)−(C)</td>
@@ -8155,7 +8197,7 @@
   // 薪資條計算（畫面薪資條與 Email 薪資條共用，確保金額一致）
   function getPayslipData(emp, sal) {
     // 先依目前公式重新計算加班費／支薪金額／請假扣款／遲到扣款，避免顯示舊的快取值
-    if (sal['員工編號']) computeRow(emp, sal);
+    const seg = sal['員工編號'] ? computeRow(emp, sal).seg : null;
 
     // Compute attendance bonus (only if no leave & no late)
     const attBonus = attendanceBonus(emp, sal);
@@ -8196,6 +8238,7 @@
       ['支薪時數 Paid Hours', sal['支薪時數']],
       ...extraMoneyRows,                                // 考試津貼／預繳津貼（本月輸入）
       ['獎金 Bonus', sal['獎金']],
+      [SegPay.ROW_LABEL + ' Proration', seg ? seg.adj : 0],   // 明細另列在計薪明細
       ['帶班人數 Class Size (人)', emp['帶班人數']],   // 資訊欄，不列入 B
       ['混班校數 Mixed Class (校)', emp['混班校數']],  // 資訊欄，不列入 B
       ...extraCountRows                                 // 本月人數資訊欄，不列入 B
@@ -8229,7 +8272,7 @@
     const subD = Number(emp['現金給付']) || 0;
 
     const net = subA + subB - subC - subD;
-    return { attBonus, fixed, variable, deductions, extraCountLabels, subA, subB, subC, subD, net };
+    return { seg, attBonus, fixed, variable, deductions, extraCountLabels, subA, subB, subC, subD, net };
   }
 
   function renderPayslip() {
@@ -8248,7 +8291,7 @@
       return;
     }
 
-    const { fixed, variable, deductions, subA, subB, subC, subD, net } = getPayslipData(emp, sal);
+    const { seg, fixed, variable, deductions, subA, subB, subC, subD, net } = getPayslipData(emp, sal);
     const today = new Date().toISOString().substr(0, 10);
 
     // Force-show overrides: items whose key prefix matches displayOverrides should NOT be hidden even if 0
@@ -8301,6 +8344,8 @@
         <div class="${isVariableZero ? 'all-zero' : ''}"><span>小計 (B)</span><span class="val">${fmtNT(subB)}</span></div>
         <div class="deduct ${isDeductZero ? 'all-zero' : ''}"><span>小計 (C)</span><span class="val">${fmtNT(subC)}</span></div>
       </div>
+
+      ${SegPay.html(seg)}
 
       <div class="ps-total-due">
         <div class="lbl">💰 本月應得總金額 Monthly Gross Pay  =  (A) + (B) − (C)</div>
@@ -8418,7 +8463,7 @@
     const emp = findEmployee(eid);
     const sal = findSalary(eid, month) || {};
     if (!emp) return null;
-    if (sal['員工編號']) computeRow(emp, sal);
+    const seg = sal['員工編號'] ? computeRow(emp, sal).seg : null;
     const attBonus = attendanceBonus(emp, sal);
     const extraFieldsT = monthlyExtraFields();
     const extraCountLabelsT = extraFieldsT.filter(f => f.kind === 'count').map(f => f.label);
@@ -8451,6 +8496,7 @@
       ['支薪時數',   sal['支薪時數']],
       ...extraFieldsT.filter(f => f.kind === 'money').map(f => [f.label, sal[f.key]]),
       ['獎金',       sal['獎金']],
+      [SegPay.ROW_LABEL, seg ? seg.adj : 0],
       ['帶班人數 (人)', emp['帶班人數']],   // 資訊欄
       ['混班校數 (校)', emp['混班校數']],   // 資訊欄
       ...extraFieldsT.filter(f => f.kind === 'count').map(f => [f.label, sal[f.key]])   // 資訊欄
@@ -8503,6 +8549,11 @@
     });
     out += `    ${pad('小計 (B)', 18)} ${fmtNum(subB)}\n`;
     out += line + '\n';
+    if (seg) {
+      out += `  📅 ${SegPay.title(seg)}\n`;
+      SegPay.lines(seg).forEach(([k, v]) => { out += `    ${k} ＝ ${fmtNT(v)}\n`; });
+      out += line + '\n';
+    }
     out += '  ③ 應代扣項目 Deductions\n';
     out += line + '\n';
     deductions.forEach(([k, v]) => {
@@ -8758,7 +8809,7 @@
     let totalCash = 0, totalTransfer = 0, totalSalary = 0;
     emps.forEach(emp => {
       const sal = findSalary(emp['員工編號'], month) ||
-                  { 加班時數: 0, 請假時數: 0, 遲到次數: 0, 獎金: 0, 扣款: 0 };
+                  { 月份: month, 加班時數: 0, 請假時數: 0, 遲到次數: 0, 獎金: 0, 扣款: 0 };
       const r = computeRow(emp, sal);
       const cashPay = Number(emp['現金給付']) || 0;
       // 總薪資 = A+B-C = net + cashPay (becuase net = A+B-C-D)
@@ -9537,7 +9588,7 @@
 
     active.forEach(emp => {
       const sal = findSalary(emp['員工編號'], month) ||
-                  { 加班時數: 0, 請假時數: 0, 遲到次數: 0, 獎金: 0, 扣款: 0 };
+                  { 月份: month, 加班時數: 0, 請假時數: 0, 遲到次數: 0, 獎金: 0, 扣款: 0 };
       const r = computeRow(emp, sal);
       totalBase += Number(emp['底薪']) || 0;
       totalAllow += r.allowSum;
@@ -10118,7 +10169,7 @@
                         '考試獎金','其他津貼',
                         ...KC_EMP_EXPORT_KEYS,
                         '津貼合計',
-                        '獎金','扣款', ...monthlyExtraKeys(), ...KC_SAL_PAY_KEYS, '應發薪資',
+                        '獎金','扣款', ...monthlyExtraKeys(), ...KC_SAL_PAY_KEYS, '學期班薪資','寒假班薪資','比例計薪調整', '應發薪資',
                         '勞保自付','補貼公會投保勞保',
                         '健保自付','補貼公會健保自付',
                         '健保眷屬自付','補貼健保眷屬',
@@ -10166,6 +10217,7 @@
           Number(s['獎金']) || 0, Number(s['扣款']) || 0,
           ...monthlyExtraKeys().map(k => k === '全勤' ? (s[k] || '自動') : (Number(s[k]) || 0)),
           ...KC_SAL_PAY_KEYS.map(k => Number(s[k]) || 0),
+          ...segExportCells(r),
           r.gross,
           labor, Number(emp['補貼公會投保勞保']) || 0,
           health, Number(emp['補貼公會健保自付']) || 0,
@@ -11674,7 +11726,7 @@
   function updateNetPreview() {
     const formEmp = readDrawerForm();
     // Use selected month's actual salary data if available, else a clean baseline
-    let sal = { '加班時數': 0, '請假時數': 0, '遲到次數': 0, '獎金': 0, '扣款': 0 };
+    let sal = { '月份': _drawerMonth || '', '加班時數': 0, '請假時數': 0, '遲到次數': 0, '獎金': 0, '扣款': 0 };
     if (_drawerMonth && _editingEid) {
       const found = DATA.salary.find(s => s['員工編號'] === _editingEid && String(s['月份']) === String(_drawerMonth));
       if (found) sal = Object.assign({}, sal, found);
@@ -12203,6 +12255,171 @@
     });
   }
 
+  // ==========================================================================
+  // 📅 分段計薪設定（老闆）— 計算在 seg_pay.js，設定存在 DATA.segPay
+  // ==========================================================================
+  let _seg = null, _segMonth = '';   // _seg：編輯中的副本，按「儲存」才寫回
+  const segCfgMonth = () => (_seg.months[_segMonth] = _seg.months[_segMonth] || {});
+  const segPayOf = eid => { const m = _seg.pay[_segMonth] = _seg.pay[_segMonth] || {}; return m[eid] = m[eid] || {}; };
+  function openSegPay() {
+    if (!currentUser || currentUser.role !== 'owner') { toast('僅老闆可使用分段計薪設定', 'error'); return; }
+    _seg = Object.assign({ start: SegPay.DEFAULT_START, dayMode: 'calendar', holidays: [], months: {}, pay: {} }, JSON.parse(JSON.stringify(DATA.segPay || {})));
+    _segMonth = getCurrentMonthROC();
+    $('segOverlay').classList.add('show');
+    renderSegPay();
+  }
+  function closeSegPay(e) {
+    if (e && e.target !== e.currentTarget) return;
+    if (_seg && segDirty() && !confirm('設定還沒儲存，確定關閉？')) return;
+    _seg = null;
+    $('segOverlay').classList.remove('show');
+  }
+  // 去掉空白的設定，避免雲端留下沒用的資料
+  function segClean() {
+    const strip = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null && v !== false));
+    const out = { start: _seg.start, dayMode: _seg.dayMode, holidays: _seg.holidays, months: {}, pay: {} };
+    Object.entries(_seg.months).forEach(([m, c]) => { const x = strip(c); if (Object.keys(x).length) out.months[m] = x; });
+    Object.entries(_seg.pay).forEach(([m, p]) => {
+      const x = Object.fromEntries(Object.entries(p).map(([id, v]) => [id, strip(v)]).filter(([, v]) => Object.keys(v).length));
+      if (Object.keys(x).length) out.pay[m] = x;
+    });
+    return out;
+  }
+  function segDirty() {
+    const keep = _seg, now = JSON.stringify(segClean());
+    _seg = Object.assign({ start: SegPay.DEFAULT_START, dayMode: 'calendar', holidays: [], months: {}, pay: {} }, JSON.parse(JSON.stringify(DATA.segPay || {})));
+    const was = JSON.stringify(segClean());
+    _seg = keep;
+    return now !== was;
+  }
+  function segMonthChoices() {
+    const list = [...DATA.salary.map(s => String(s['月份'])), ...Object.keys(_seg.months), _segMonth];
+    let m = getCurrentMonthROC();
+    for (let i = 0; i < 4; i++) { list.push(m); m = incrMonth(m); }
+    return [...new Set(list)].filter(SegPay.isMonth).sort().reverse();
+  }
+  function segEmps() {
+    const [first] = SegPay.monthRange(_segMonth);
+    return DATA.employees.filter(e => e['在職狀態'] === '在職' || (SegPay.day(e['離職日']) || 0) >= first)
+      .sort((a, b) => String(a['員工編號']).localeCompare(String(b['員工編號'])));
+  }
+  function renderSegPay() {
+    const c = segCfgMonth(), esc = bulkEmpEsc;
+    const inp = (k, label, type) => `<label>${label}<input type="${type}" data-seg-m="${k}" value="${esc(c[k] == null ? '' : c[k])}"${type === 'number' ? ' min="0" step="0.5"' : ''}></label>`;
+    $('segBody').innerHTML = `
+      <div class="imp-box"><b>當月應發薪資 ＝ 學期班總薪資 × 學期班天數 ÷ 計薪總天數 ＋ 寒假班總薪資 × 寒假班天數 ÷ 計薪總天數</b><br>
+        當月到職或離職的員工，會依到職日／離職日自動只算在職的天數。總薪資＝底薪＋全勤＋津貼；加班費、請假扣款、勞健保不按比例。</div>
+      <h3>共同規則</h3>
+      <div class="seg-grid">
+        <label>計薪天數算法<select data-seg-g="dayMode"><option value="calendar"${_seg.dayMode !== 'workday' ? ' selected' : ''}>曆日制（每天都算）</option><option value="workday"${_seg.dayMode === 'workday' ? ' selected' : ''}>工作日制（週一到週五）</option></select></label>
+        <label>從哪個月份開始適用<input type="text" data-seg-g="start" value="${esc(_seg.start)}" maxlength="5" placeholder="11512"></label>
+        ${_seg.dayMode === 'workday' ? `<label style="grid-column:span 2;">不計薪的國定假日（逗號分隔）<input type="text" data-seg-g="holidays" value="${esc(_seg.holidays.join(', '))}" placeholder="2027-01-01, 2027-02-28"></label>` : ''}
+      </div>
+      <h3>每月設定</h3>
+      <div class="seg-grid">
+        <label>月份<select id="segMonth">${segMonthChoices().map(m => `<option value="${m}"${m === _segMonth ? ' selected' : ''}>${impMonthLabel(m)}</option>`).join('')}</select></label>
+        ${inp('termStart', '學期班開始', 'date')}${inp('termEnd', '學期班結束', 'date')}
+        ${inp('winStart', '寒假班開始', 'date')}${inp('winEnd', '寒假班結束', 'date')}
+      </div>
+      <div class="seg-grid">${inp('termDays', '學期班適用天數', 'number')}${inp('winDays', '寒假班適用天數', 'number')}${inp('totalDays', '當月計薪總天數', 'number')}</div>
+      <div id="segMsg"></div>
+      <h3>員工總薪資（${impMonthLabel(_segMonth)}）</h3>
+      <div class="imp-bar"><span>學期班留空＝系統目前的月薪；寒假班留空＝和學期班相同。</span>
+        <button class="btn-mini secondary" id="segCopyBtn">帶入上個月填的總薪資</button></div>
+      <div style="overflow:auto;"><table class="imp-tbl"><thead><tr>${['員工', '到職日', '離職日', '系統月薪', '學期班總薪資', '寒假班總薪資', '不按在職比例', '學期班薪資', '寒假班薪資', '應發合計'].map(h => `<th>${h}</th>`).join('')}</tr></thead>
+        <tbody>${segEmps().map(e => { const id = e['員工編號'], o = segPayOf(id); return `<tr data-seg-row="${esc(id)}"><td><b>${esc(id)}</b> ${esc(e['員工姓名'] || '')}</td>
+          <td>${esc(e['到職日'] || '—')}</td><td>${esc(e['離職日'] || '—')}</td><td class="n" data-c="fixed"></td>
+          <td><input type="number" min="0" data-seg-p="t" value="${esc(o.t == null ? '' : o.t)}" aria-label="${esc(id)} 學期班總薪資"></td>
+          <td><input type="number" min="0" data-seg-p="w" value="${esc(o.w == null ? '' : o.w)}" aria-label="${esc(id)} 寒假班總薪資"></td>
+          <td style="text-align:center;"><input type="checkbox" data-seg-p="full"${o.full ? ' checked' : ''} aria-label="${esc(id)} 不按在職比例"></td>
+          <td class="n" data-c="t"></td><td class="n" data-c="w"></td><td class="n" data-c="sum"></td></tr>`; }).join('')}</tbody></table></div>`;
+    segRecalc();
+  }
+  // 只更新算出來的格子，輸入中的欄位不重畫（保留游標）
+  function segRecalc() {
+    const clean = segClean(), p = SegPay.plan(clean, _segMonth), body = $('segBody');
+    body.querySelector('[data-seg-m=termDays]').placeholder = `自動 ${p.auto.term}`;
+    body.querySelector('[data-seg-m=winDays]').placeholder = `自動 ${p.auto.win}`;
+    body.querySelector('[data-seg-m=totalDays]').placeholder = `自動 ${p.auto.total}`;
+    const startOk = SegPay.isMonth(clean.start), off = startOk && _segMonth < clean.start;
+    const errs = [...(startOk ? [] : ['開始適用月份要填 5 碼，例如 11512']), ...p.errors], warns = p.warns.slice();
+    let nSeg = 0, nMissing = 0;
+    segEmps().forEach(e => {
+      const id = e['員工編號'], tr = body.querySelector(`[data-seg-row="${CSS.escape(id)}"]`);
+      if (!tr) return;
+      const sal = Object.assign({ '月份': _segMonth, '員工編號': id }, findSalary(id, _segMonth) || {}), fixed = computeRow(e, sal).fixedPay;
+      const r = SegPay.compute(clean, _segMonth, e, fixed), set = (k, v) => { tr.querySelector(`[data-c=${k}]`).innerHTML = v; };
+      const part = x => x ? `${fmtNT(x.amount)}<div class="imp-old">${x.days} 天</div>` : '—';
+      set('fixed', fmtNT(fixed));
+      set('t', r ? part(r.parts[0]) : '—'); set('w', r ? part(r.parts[1]) : '—');
+      set('sum', r ? `<b>${fmtNT(r.sum)}</b>` : `<span style="color:#64748B;">${fmtNT(fixed)}（整月）</span>`);
+      if (r) { nSeg++; if (r.winMissing) nMissing++; }
+      tr.classList.toggle('todo', !!(r && r.partial));
+    });
+    if (nMissing) warns.push(`${nMissing} 位還沒填寒假班總薪資，目前用學期班的金額計算`);
+    $('segMsg').innerHTML = errs.map(x => `<div class="imp-box" style="background:#FEF2F2;color:#991B1B;">✗ ${x}</div>`).join('') +
+      (off ? `<div class="imp-box" style="background:#FFFBEB;color:#92400E;">${_segMonth} 早於開始適用月份 ${bulkEmpEsc(clean.start)}，這個月照原本的整月薪資計算。</div>` : '') +
+      warns.map(x => `<div class="imp-box" style="background:#FFFBEB;color:#92400E;">⚠ ${x}</div>`).join('') +
+      (!errs.length && !off ? `<div class="imp-box" style="background:#F0FDFA;color:#0F766E;">本月計薪總天數 <b>${p.total}</b> 天：學期班 <b>${p.termDays}</b> 天${p.hasWin ? `、寒假班 <b>${p.winDays}</b> 天` : '（沒有寒假班）'}。會重新計算 <b>${nSeg}</b> 位，其他人照整月薪資。</div>` : '');
+    const b = $('segSaveBtn'); b.disabled = errs.length > 0; b.style.opacity = b.disabled ? '.5' : '1';
+  }
+  async function saveSegPay() {
+    if (!_seg) return;
+    const clean = segClean();
+    if (!segDirty()) { toast('沒有變更'); return; }
+    // 其他月份也不能留下錯誤的日期，否則那個月會默默不分段
+    const bad = Object.keys(clean.months).find(m => SegPay.plan(clean, m).errors.length);
+    if (bad) { _segMonth = bad; renderSegPay(); toast(`${bad} 的設定有錯誤，請先修正`, 'error'); return; }
+    if (_persistInFlight) { toast('系統正在同步，請稍候幾秒再按一次', 'error'); return; }
+    const before = DATA.segPay;
+    DATA.segPay = clean;
+    clearTimeout(_persistTimer);
+    _persistInFlight = true;
+    try {
+      showLoadingOverlay('☁ 正在儲存分段計薪設定…');
+      const j = await cloudPost('write', { data: DATA });
+      _lastCloudTs = j.ts || '';
+    } catch (e) {
+      if (before === undefined) delete DATA.segPay; else DATA.segPay = before;
+      toast('儲存失敗，設定沒有變更：' + e.message, 'error');
+      return;
+    } finally {
+      _persistInFlight = false;
+      hideLoadingOverlay();
+      if (_persistAgainAfter) { _persistAgainAfter = false; persistData(); }
+    }
+    const c = clean.months[_segMonth] || {};
+    appendLog({ time: nowTimestamp(), user: currentUser.fullName,
+      text: `📅 分段計薪設定：${_segMonth}${c.winStart ? ` 寒假班 ${c.winStart}～${c.winEnd}` : ''}，${clean.dayMode === 'workday' ? '工作日制' : '曆日制'}，${clean.start} 起適用，${Object.keys(clean.pay[_segMonth] || {}).length} 位有個別設定` });
+    _seg = null;
+    $('segOverlay').classList.remove('show');
+    [renderOwnerTable, renderManagerTable, renderPayslip, renderDashboard].forEach(fn => { try { fn(); } catch (_) {} });
+    toast('✓ 已儲存分段計薪設定', 'success');
+  }
+  (function wireSegPay() {
+    const body = $('segBody'); if (!body) return;
+    const onEdit = e => {
+      const d = e.target.dataset, v = e.target.type === 'checkbox' ? e.target.checked : e.target.value.trim();
+      if (e.target.id === 'segMonth') { if (e.type === 'change') { _segMonth = v; renderSegPay(); } return; }
+      if (d.segG) {
+        _seg[d.segG] = d.segG === 'holidays' ? v.split(/[,，、\s]+/).map(x => SegPay.day(x)).filter(x => x != null).map(SegPay.iso) : v;
+        if (d.segG === 'dayMode') { if (e.type === 'change') renderSegPay(); return; }
+      } else if (d.segM) segCfgMonth()[d.segM] = v;
+      else if (d.segP) segPayOf(e.target.closest('[data-seg-row]').dataset.segRow)[d.segP] = v;
+      else return;
+      segRecalc();
+    };
+    body.addEventListener('input', onEdit);
+    body.addEventListener('change', onEdit);
+    body.addEventListener('click', e => {
+      if (e.target.id !== 'segCopyBtn') return;
+      const prev = _seg.pay[decrMonth(_segMonth)] || {}; let n = 0;
+      Object.entries(prev).forEach(([id, p]) => { const o = segPayOf(id); ['t', 'w'].forEach(k => { if (p[k] != null && p[k] !== '' && (o[k] == null || o[k] === '')) { o[k] = p[k]; n++; } }); });
+      renderSegPay();
+      toast(n ? `已帶入 ${n} 筆，確認後請按儲存` : '上個月沒有填寫總薪資', n ? 'success' : 'error');
+    });
+  })();
+
   // -------- New month --------
   function newMonth() {
     const cur = getMgrMonth();
@@ -12350,7 +12567,7 @@
                      '考試獎金','其他津貼',
                      ...KC_EMP_EXPORT_KEYS,
                      '津貼合計',
-                     '獎金','扣款', ...monthlyExtraKeys(), ...KC_SAL_PAY_KEYS, '應發薪資',
+                     '獎金','扣款', ...monthlyExtraKeys(), ...KC_SAL_PAY_KEYS, '學期班薪資','寒假班薪資','比例計薪調整', '應發薪資',
                      '勞保自付','補貼公會投保勞保',
                      '健保自付','補貼公會健保自付',
                      '健保眷屬自付','補貼健保眷屬',
@@ -12399,6 +12616,7 @@
         Number(sal['獎金']) || 0, Number(sal['扣款']) || 0,
         ...monthlyExtraKeys().map(k => k === '全勤' ? (sal[k] || '自動') : (Number(sal[k]) || 0)),
         ...KC_SAL_PAY_KEYS.map(k => Number(sal[k]) || 0),
+        ...segExportCells(r),
         r.gross,
         labor, Number(emp['補貼公會投保勞保']) || 0,
         health, Number(emp['補貼公會健保自付']) || 0,
@@ -12479,6 +12697,14 @@
   // ── 版本與修改記錄 ──────────────────────────────────────────────
   // 每次修改系統：在陣列「最上面」新增一筆。版本格式 VyyyymmddVhhmm（例：V20261009V2100 = 2026/10/09 21:00）
   const APP_CHANGELOG = [
+    {
+      version: 'V20261220V2030', date: '2026-12-20 20:30',
+      changes: [
+        '新增「📅 分段計薪設定」：當月到職／離職依實際在職天數計薪；1、2 月可設定學期班與寒假班的日期、天數、總薪資，分段計算後加總',
+        '計薪天數可選曆日制或工作日制，預設曆日制；從 11512 月起適用，之前的月份金額不變',
+        '薪資條、Email 薪資條、複製文字與 Excel 匯出列出學期班薪資、寒假班薪資與當月應發合計'
+      ]
+    },
     {
       version: 'V20261220V1930', date: '2026-12-20 19:30',
       changes: [
