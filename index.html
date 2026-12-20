@@ -2920,7 +2920,7 @@
           </div>
           <input type="file" id="dataImpFile" accept=".xlsx,.xls,.xlsm,.ods,.csv,.tsv,.txt" style="display:none;">
           <div class="imp-box" style="margin-top:12px;">
-            用<b>員工編號</b>對應員工（沒有時用身份證字號，再沒有用姓名）。<b>空白儲存格＝不變</b>，0 會寫入 0。<br>
+            用<b>員工編號</b>對應員工（沒有時用身份證字號，再沒有用姓名）。<b>津貼與當月數字空白＝清成 0</b>（底薪、勞健保、人數、文字空白＝不變；整欄空白會略過）。<br>
             按下最後的「確認匯入」前不會更動任何資料；匯入時會先備份整份資料到雲端硬碟 Kidcastle_Backups。
           </div>
           <details style="margin-bottom:10px;"><summary style="cursor:pointer;font-weight:600;color:#3730A3;">或貼上從 Excel 複製的表格</summary>
@@ -6122,7 +6122,7 @@
 
   // ==========================================================================
   // 📥 資料匯入：用 Excel / CSV 更新既有員工的「員工資料」欄位與某月份的「本月」欄位
-  //   對應：員工編號 → 身份證字號 → 員工姓名（唯一）；空白＝不變；先預覽、備份到雲端後才套用
+  //   對應：員工編號 → 身份證字號 → 員工姓名（唯一）；津貼空白＝清成 0；先預覽、備份到雲端後才套用
   // ==========================================================================
   let _dataImpPlan = [];
   const DATA_IMP_MATCH_ONLY = ['員工編號', '員工姓名', '身份證字號'];
@@ -6216,7 +6216,7 @@
       ws['!freeze'] = { xSplit: 2, ySplit: 1 };
       XLSX.utils.book_append_sheet(wb, ws, '資料匯入');
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
-        ['說明'], [`時數類欄位寫入 ${month} 月份；空白＝不變，要清成 0 請填 0`],
+        ['說明'], [`時數類欄位寫入 ${month} 月份；津貼與當月數字空白＝清成 0，其他欄位空白＝不變`],
         ['用員工編號對應員工；員工姓名、身份證字號只用來對應，不會被修改'],
         ['不需要的欄位可以整欄刪除；欄位名稱請勿修改'],
         ['職等：A／B／C／D；全勤：自動／全勤／非全勤；校區：' + CAMPUS_LIST.join('／')]
@@ -6233,7 +6233,7 @@
   // 欄名和系統變數不同時的建議（使用者要在畫面上確認）
   const DATA_IMP_SUGGEST = [
     [/^安親帶班人數/, { t: '帶班人數' }],
-    [/總美語|美語總人數/, { t: 'item', name: '同安美語總人數 TA English Total' }],
+    [/總美語|美語總人數/, { t: 'skip', why: '這是人數，不是金額；匯入成津貼會把人數當成錢加進薪資' }],
     [/^加班(津貼|費)/, { t: 'check:加班費' }],
     [/^請假扣款/, { t: 'check:請假扣款' }],
     [/^遲到扣款/, { t: 'check:遲到扣款' }],
@@ -6242,11 +6242,18 @@
     [/^應發/, { t: 'check:應發薪資' }],
     [/^(實領|實發)/, { t: 'check:實領' }],
     [/^其他扣款/, { t: '扣款' }],
-    [/^外校津貼/, { t: 'item', name: '外校津貼' }],
-    [/^其他獎金/, { t: 'item', name: '其他獎金' }],
+    [/^外校津貼/, { t: '混班津貼', why: '系統的「混班津貼」就是這個金額；另外新增項目會重複計算' }],
+    [/^其他獎金/, { t: '其他津貼', why: '月薪表的「其他獎金」是其他津貼的總額，不是額外再加一筆' }],
     [/^備註.*(特殊|說明)/, { t: '本月備註' }],
     [/^備註.*人數/, { t: 'skip', why: '校區人數統計，不影響薪資；要留在薪資條可改連「本月備註」' }]
   ];
+  // V20261220V1600～V1830 的建議會重複計算：這些欄位不沿用當時記住的對應（沒有 v 的就是舊的）
+  const DATA_IMP_OLD_WRONG = /總美語|美語總人數|^外校津貼|^其他獎金|^美語輔導津貼/;
+  // 當時多建立的其他津貼項目（沒有備註、名稱固定；「總人數」那筆金額其實是人數）
+  const impIsOldDup = x => x && !String(x.note || '').trim() && (['其他獎金', '外校津貼'].includes(impNorm(x.name)) ||
+    (/總人數/.test(x.name || '') && Number(x.amount) < 1000));
+  // 空白＝清成 0 的欄位：津貼與當月數字。底薪、勞健保、人數等空白仍維持不變
+  const DATA_IMP_CLEARABLE = new Set(['年資津貼', '主管津貼', '美語津貼', '美語輔導津貼', '數學班津貼', '帶班人數津貼', '混班津貼', '數學津貼', '留班獎金', '考試獎金', '其他津貼']);
   let _imp = null;
   let _impStep = 1;
   const impNorm = h => String(h == null ? '' : h).replace(/\s+/g, '');
@@ -6307,7 +6314,7 @@
     sheets.forEach(s => Object.assign(s, impFindHeader(s.rows, defs)));
     const best = sheets.filter(s => s.score > 0).sort((a, b) => b.score - a.score)[0];
     if (!best) { toast('找不到標題列：需要有「員工編號」（或身份證字號／員工姓名）欄位，並至少有一列資料', 'error'); return; }
-    _imp = { file: file ? file.name : '貼上的表格', sheets, edits: {}, sel: {}, keepZero: false, onlyChanged: true, month: '' };
+    _imp = { file: file ? file.name : '貼上的表格', sheets, edits: {}, sel: {}, keepZero: false, keepBlank: false, onlyChanged: true, month: '' };
     impUseSheet(best.name);
     impGo(2);
   }
@@ -6338,7 +6345,7 @@
   }
   function impValidTarget(m, defs) {
     if (!m || !m.t) return false;
-    return ['skip', 'month', 'att'].includes(m.t) || (m.t === 'item' && !!m.name) ||
+    return ['skip', 'month', 'att', 'eng'].includes(m.t) || (m.t === 'item' && !!m.name) ||
       (m.t.startsWith('check:') && DATA_IMP_CHECKS.includes(m.t.slice(6))) || defs.has(m.t);
   }
   // 順序：上次記住的對應 → 名稱相同 → 建議（需確認）→ 未對應（需選擇）
@@ -6353,9 +6360,11 @@
       c.name = ''; c.why = '';
       const set = (t, st, name, why) => { c.t = t; c.st = st; c.name = name || ''; c.why = why || ''; };
       const exact = dataImpMapHeader(c.raw, defs), sug = DATA_IMP_SUGGEST.find(([re]) => re.test(n));
-      if (Object.prototype.hasOwnProperty.call(saved, n) && impValidTarget(saved[n], defs)) set(saved[n].t, 'saved', saved[n].name);
+      const stale = saved[n] && !saved[n].v && DATA_IMP_OLD_WRONG.test(n);
+      if (!stale && Object.prototype.hasOwnProperty.call(saved, n) && impValidTarget(saved[n], defs)) set(saved[n].t, 'saved', saved[n].name);
       else if (/^月份/.test(n)) set('month', 'exact');
       else if (exact === '全勤獎金' && hasMonth && !hasAtt) set('att', 'suggest', '', '月薪表的全勤獎金通常是當月實發：0 會記為「本月非全勤」，員工的全勤獎金額度不變');
+      else if (exact === '美語輔導津貼' && !_imp.cols.some(x => dataImpMapHeader(x.raw, defs) === '美語津貼')) set('eng', 'suggest', '', 'Excel 只有這一欄：當作「美語津貼＋美語輔導津貼」的合計，0 或空白會把兩個都清掉');
       else if (exact) set(exact, 'exact');
       else if (!vals.length) set('skip', 'exact', '', '整欄空白');
       else if (sug) set(sug[1].t, 'suggest', sug[1].name, sug[1].why);
@@ -6374,6 +6383,7 @@
   }
   function impTargetLabel(c) {
     if (c.t === 'att') return '全勤獎金（當月實發）';
+    if (c.t === 'eng') return '美語津貼＋美語輔導津貼（合計）';
     if (c.t === 'item') return `其他津貼・${c.name}`;
     if (c.t === 'month') return '月份';
     return c.t.startsWith('check:') ? '核對 ' + c.t.slice(6) : c.t;
@@ -6391,7 +6401,7 @@
       grp('建立／更新其他津貼項目', [opt('item', '➕ 其他津貼項目（自訂名稱）')]) +
       grp('對應員工與月份', [...DATA_IMP_MATCH_ONLY.map(k => opt(k, k)), opt('month', '月份')]) +
       grp('員工資料：薪資組成', [...emp.filter(([k]) => salKeys.has(k)).map(([k]) => opt(k, k)),
-        opt('att', '全勤獎金（當月實發，0＝非全勤）'), opt('全勤獎金', '全勤獎金（員工固定額度）'), opt('其他津貼', '其他津貼（整筆取代合計）')]) +
+        opt('att', '全勤獎金（當月實發，0＝非全勤）'), opt('全勤獎金', '全勤獎金（員工固定額度）'), opt('eng', '美語津貼＋美語輔導津貼（合計）'), opt('其他津貼', '其他津貼（總額）')]) +
       grp('當月薪資紀錄', defs.filter(([, d]) => d.scope === 'sal').map(([k]) => opt(k, k))) +
       grp('員工資料：其他', emp.filter(([k]) => !salKeys.has(k) && !kcKeys.has(k) && !['全勤獎金', '其他津貼'].includes(k)).map(([k]) => opt(k, k))) +
       grp('員工資料：美語部項目', emp.filter(([k]) => kcKeys.has(k)).map(([k]) => opt(k, k))) +
@@ -6406,7 +6416,8 @@
       if (seen.has(k)) out[c.i] = `和 ${impColLetter(seen.get(k))} 欄連結到同一個變數`;
       else seen.set(k, c.i);
     });
-    if (seen.has('其他津貼')) cols.filter(c => c.t === 'item').forEach(c => { out[c.i] = `「其他津貼（整筆取代）」和明細項目不能同時使用`; });
+    if (seen.has('eng')) cols.filter(c => ['美語津貼', '美語輔導津貼'].includes(c.t)).forEach(c => { out[c.i] = '已有另一欄連結到美語津貼的合計'; });
+    if (seen.has('其他津貼')) cols.filter(c => c.t === 'item').forEach(c => { out[c.i] = `「其他津貼（總額）」和明細項目不能同時使用`; });
     return out;
   }
   function impRenderMap() {
@@ -6465,13 +6476,23 @@
     });
     return list;
   }
+  // 其他津貼改成指定總額：先拿掉舊版匯入多加的項目，原本的明細盡量保留，差額補一筆
+  function impItemsForTotal(emp, total) {
+    const list = (Array.isArray(emp['其他津貼明細']) ? emp['其他津貼明細'] : []).map(x => Object.assign({}, x));
+    const sum = l => l.reduce((t, x) => t + (Number(x.amount) || 0), 0);
+    if (!total || !list.length) return [];
+    if (sum(list) === total) return list;
+    const keep = list.filter(x => !impIsOldDup(x)), gap = total - sum(keep);
+    if (gap === 0) return keep;
+    return gap > 0 ? [...keep, { name: '其他獎金', amount: gap, note: keep.length ? '匯入總額與明細的差額' : '' }] : [{ name: '其他獎金', amount: total, note: '匯入總額' }];
+  }
   // 把一列的變更寫進 emp / sal；預覽試算與正式套用都走這裡，確保結果一致
   function impApplyRow(emp, sal, p) {
     p.changes.forEach(c => {
       if (c.scope === 'item' || c.auto === 'total') return;
       if (c.scope === 'sal') { sal[c.key] = c.val; return; }
+      if (c.key === '其他津貼') emp['其他津貼明細'] = impItemsForTotal(emp, c.val);
       emp[c.key] = c.val;
-      if (c.key === '其他津貼' && (emp['其他津貼明細'] || []).length) emp['其他津貼明細'] = c.val ? [{ name: c.header, amount: c.val, note: '' }] : [];
     });
     const items = p.changes.filter(c => c.scope === 'item');
     if (items.length) {
@@ -6516,6 +6537,7 @@
 
       const sal0 = findSalary(p.eid, month) || { '月份': month, '員工編號': p.eid };
       const given = {}, notes = [], items = [], checks = [];
+      const cleared = [], rowHasNum = _imp.cols.some(c => c.t && !['skip', 'month'].includes(c.t) && !(defs.get(c.t) && defs.get(c.t).scope === 'match') && impNum(cell(c)) != null);
       let att = null, excelSum = 0;
       const allowKeys = new Set(['年資津貼', '主管津貼', '美語津貼', '美語輔導津貼', '數學班津貼', '帶班人數津貼', '混班津貼', '數學津貼', '留班獎金', '考試獎金', '其他津貼', '獎金', '考試津貼', '預繳津貼', ...KC_ALLOW_KEYS]);
       _imp.cols.forEach(c => {
@@ -6523,29 +6545,44 @@
         const d = defs.get(c.t), v = cell(c);
         if (d && d.scope === 'match') return;
         if (c.t.startsWith('check:')) { const n = impNum(v); if (n != null) { checks.push([c.t.slice(6), n, c.raw]); if (['加班費', '支薪金額'].includes(c.t.slice(6))) excelSum += n; } return; }
-        const numeric = c.t === 'att' || c.t === 'item';
+        const numeric = ['att', 'item', 'eng'].includes(c.t);
         const def = numeric ? { type: 'num', min: 0 } : d;
         const old = c.t === 'att' ? attendanceBonus(emp, sal0)
+          : c.t === 'eng' ? (Number(emp['美語津貼']) || 0) + (Number(emp['美語輔導津貼']) || 0)
           : c.t === 'item' ? Number(((emp['其他津貼明細'] || []).find(x => x && impNorm(x.name) === impNorm(c.name)) || {}).amount) || 0
           : d.scope === 'sal' ? sal0[d.key] : emp[d.key];
         const info = p.cells[c.i] = { raw: v instanceof Date ? bulkEmpYmd(v) : v, old, changed: false };
-        const r = dataImpParseValue(def, v);
+        let r = dataImpParseValue(def, v);
+        if (r.skip && !_imp.keepBlank && rowHasNum && def.type === 'num' && (c.filled || (row.line + ':' + c.i) in _imp.edits) &&
+            (numeric || d.scope === 'sal' || DATA_IMP_CLEARABLE.has(c.t))) {
+          r = { val: 0 };
+          if (Number(old)) cleared.push(`${impTargetLabel(c)} ${fmtNT(Number(old))}`);
+        }
         if (c.t === '校區' && r.val === TONGAN) {   // Excel 只寫「同安」：已在 J／S 校的員工維持不變
           if (campusIn(emp['校區'], TONGAN)) return;
           r.error = '請寫 同安J校 或 同安S校';
         }
         if (r.skip) return;
         if (r.error) { info.error = r.error; p.errors.push(`${c.raw}：${r.error}`); return; }
-        if (def.type === 'num' && (c.t === 'item' || allowKeys.has(c.t))) excelSum += r.val;
-        if (_imp.keepZero && def.type === 'num' && r.val === 0) return;
+        if (def.type === 'num' && (['item', 'eng'].includes(c.t) || allowKeys.has(c.t))) excelSum += r.val;
+        if (_imp.keepZero && def.type === 'num' && r.val === 0 && !impBlank(v)) return;
         if (c.t === '本月備註') { const t = /^(本月)?備註$/.test(impNorm(c.raw)) ? r.val : `${c.raw.replace(/^備註\s*\d*\s*[.、:：]?\s*/, '')}：${r.val}`; notes.push(t); info.changed = true; return; }
         const same = def.type === 'num' ? (Number(old) || 0) === r.val : String(old == null ? '' : old) === String(r.val);
         info.changed = !same;
         if (c.t === 'att') { att = r.val; return; }
         if (c.t === 'item') { if (!same) items.push({ scope: 'item', key: c.name.trim(), label: `其他津貼・${c.name.trim()}`, old, val: r.val }); return; }
+        if (c.t === 'eng') {
+          const a = Number(emp['美語津貼']) || 0, b = Number(emp['美語輔導津貼']) || 0;
+          const [na, nb] = same ? [a, b] : !r.val ? [0, 0] : a && !b ? [r.val, 0] : [0, r.val];
+          given['美語津貼'] = na; given['美語輔導津貼'] = nb;
+          if (na !== a) p.changes.push({ scope: 'emp', key: '美語津貼', label: '美語津貼', old: a, val: na, header: c.raw });
+          if (nb !== b) p.changes.push({ scope: 'emp', key: '美語輔導津貼', label: '美語輔導津貼', old: b, val: nb, header: c.raw });
+          return;
+        }
         given[d.key] = r.val;
         if (!same) p.changes.push({ scope: d.scope, key: d.key, label: c.t, old, val: r.val, header: c.raw });
       });
+      if (cleared.length) p.warns.push(`Excel 是空白，會清成 0：${cleared.join('、')}`);
       if (notes.length) {
         const val = notes.join('；'), old = sal0['備註'];
         if (String(old || '') !== val) p.changes.push({ scope: 'sal', key: '備註', label: '本月備註', old, val });
@@ -6557,7 +6594,10 @@
         if ((Number(emp['其他津貼']) || 0) !== total) p.changes.push({ scope: 'emp', auto: 'total', key: '其他津貼', label: '其他津貼合計（自動）', old: emp['其他津貼'], val: total });
       }
       const ot = p.changes.find(c => c.scope === 'emp' && c.key === '其他津貼' && !c.auto);
-      if (ot && (emp['其他津貼明細'] || []).length) p.warns.push(`其他津貼原有 ${emp['其他津貼明細'].length} 筆明細會被一筆「${ot.header}」取代`);
+      if (ot && (emp['其他津貼明細'] || []).length) {
+        const after = impItemsForTotal(emp, ot.val);
+        p.warns.push(`其他津貼明細會變成：${after.length ? after.map(x => `${x.name} ${fmtNT(x.amount)}`).join('、') : '（清空）'}`);
+      }
       // 人數／班數 ↔ 津貼：沒給津貼就依公式算；兩個都給但和公式不同 → 提醒
       const formula = (k, n) => ALLOWANCE_AUTO_FORMULA[k].moneyKey === '帶班人數津貼' ? computeClassSizeAllowance(n, month) : ALLOWANCE_AUTO_FORMULA[k].compute(Number(n) || 0);
       Object.keys(ALLOWANCE_AUTO_FORMULA).filter(k => k in given).forEach(k => {
@@ -6583,6 +6623,7 @@
       const sys = { '津貼合計': impAllowTotal(e2, r, s2), '加班費': r.otPay, '支薪金額': r.payAmt, '請假扣款': r.leaveD, '遲到扣款': r.lateD, '應發薪資': r.gross, '實領': r.net };
       checks.forEach(([k, n, raw]) => {
         if (n === sys[k]) return;
+        if (k === '津貼合計' && n === sys[k] + ['補貼公會投保勞保', '補貼公會健保自付', '補貼退休金', '補貼健保眷屬'].reduce((t, x) => t + (Number(e2[x]) || 0), 0)) return;   // Excel 的合計含勞健保補貼
         p.warns.push(k === '津貼合計'
           ? `${raw}：Excel ${fmtNT(n)}，匯入後系統 ${fmtNT(sys[k])}（Excel 各津貼欄加總 ${fmtNT(excelSum)}）`
           : `${raw}：Excel ${fmtNT(n)}，系統會算成 ${fmtNT(sys[k])}`);
@@ -6611,8 +6652,9 @@
         ${warnN ? `<span class="imp-tag warn">${warnN} 位有提醒</span>` : ''}
         <label><input type="checkbox" id="impOnlyChanged" ${_imp.onlyChanged ? 'checked' : ''}> 只顯示有變更的欄位（${cols.length}／${all.length}）</label>
         <label><input type="checkbox" id="impKeepZero" ${_imp.keepZero ? 'checked' : ''}> Excel 的 0 視為不變</label>
+        <label><input type="checkbox" id="impKeepBlank" ${_imp.keepBlank ? 'checked' : ''}> Excel 的空白視為不變</label>
       </div>
-      <div class="imp-box">格子內是<b>匯入後的值</b>，可以直接修改；下方小字是系統目前的值，藍框表示會變更。清空格子＝不變。這裡的修改不會動到原本的 Excel。</div>
+      <div class="imp-box">格子內是<b>匯入後的值</b>，可以直接修改；下方小字是系統目前的值，藍框表示會變更。清空津貼格子＝清成 0（底薪、勞健保、人數空白則不變）。這裡的修改不會動到原本的 Excel。</div>
       <div class="imp-scroll"><table class="imp-tbl imp-grid"><thead><tr>
         <th class="who"><label><input type="checkbox" id="impSelAll" ${okN && impTodo().length === okN ? 'checked' : ''} ${okN ? '' : 'disabled'}> 員工</label></th>
         <th>實領 <small>目前 → 匯入後</small></th><th>提醒</th>
@@ -6685,7 +6727,7 @@
       if (remember) {
         DATA.importMappings = Object.assign({}, DATA.importMappings);
         // 整欄空白的不記住，否則之後有內容時會被默默略過
-        _imp.cols.filter(c => c.filled || c.st === 'manual').forEach(c => { DATA.importMappings[impNorm(c.raw)] = c.t === 'item' ? { t: 'item', name: c.name.trim() } : { t: c.t }; });
+        _imp.cols.filter(c => c.filled || c.st === 'manual').forEach(c => { DATA.importMappings[impNorm(c.raw)] = c.t === 'item' ? { t: 'item', name: c.name.trim(), v: 2 } : { t: c.t, v: 2 }; });
       }
       showLoadingOverlay('☁ 正在寫入雲端…');
       const j = await cloudPost('write', { data: DATA });
@@ -6774,6 +6816,7 @@
       }
       else if (d.impName) { const c = _imp.cols.find(x => x.i === +d.impName); c.name = el.value.trim(); c.st = 'manual'; setTimeout(impRenderMap, 0); }
       else if (el.id === 'impOnlyChanged') { _imp.onlyChanged = el.checked; impRenderPreview(); }
+      else if (el.id === 'impKeepBlank') { _imp.keepBlank = el.checked; impRenderPreview(); }
       else if (el.id === 'impKeepZero') { _imp.keepZero = el.checked; impRenderPreview(); }
       else if (el.id === 'impSelAll') { _dataImpPlan.forEach(p => { if (p.ok) _imp.sel[p.line] = el.checked; }); impRenderPreview(); }
       else if (d.impRow) { _imp.sel[+d.impRow] = el.checked; impRenderPreview(); }
@@ -12436,6 +12479,14 @@
   // ── 版本與修改記錄 ──────────────────────────────────────────────
   // 每次修改系統：在陣列「最上面」新增一筆。版本格式 VyyyymmddVhhmm（例：V20261009V2100 = 2026/10/09 21:00）
   const APP_CHANGELOG = [
+    {
+      version: 'V20261220V1930', date: '2026-12-20 19:30',
+      changes: [
+        '資料匯入：Excel 刪除（空白）的全勤獎金、津貼與當月數字會清成 0，預覽會列出；可勾「空白視為不變」',
+        '資料匯入：修正重複計算 — 其他獎金＝其他津貼總額、外校津貼＝混班津貼、美語輔導津貼＝美語津貼＋美語輔導津貼合計、同安總美語是人數不匯入',
+        '重新匯入同一份 Excel 會移除先前多加的「其他獎金／外校津貼」項目，保留原本明細'
+      ]
+    },
     {
       version: 'V20261220V1830', date: '2026-12-20 18:30',
       changes: ['首頁移除「員工薪資查詢」入口卡片；查詢頁 Employee_Salary_View.html 仍保留，可用網址直接開啟']
