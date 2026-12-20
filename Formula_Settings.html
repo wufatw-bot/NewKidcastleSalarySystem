@@ -198,6 +198,7 @@ const DEFAULTS = {
   OT_RATE: 180, HOLIDAY_OT_RATE: 180, PAY_RATE: 180, LEAVE_RATE: 133, LATE_FEE: 100,
   ATT_REQUIRE_NO_LEAVE: true, ATT_REQUIRE_NO_LATE: true,
   ENG_RATE: 100, MATH_RATE: 100, MIX_RATE: 500, TUTOR_FIXED: 3000,
+  SICK_PCT: 50, LEAD_AS_BASE: 60, LEAD_AS_RATE: 300, LEAD_ENG_BASE: 80, LEAD_ENG_RATE: 200,
   CS_BASE: 15, CS_TIER: 20, CS_N1: 500, CS_N2: 1000, CS_S1: 1000, CS_S2: 1500, CS_SUMMER: '7,8',
   AL_TABLE: [[0.5,3],[1,7],[2,10],[3,14],[5,15],[10,16]], AL_STEP: 1, AL_CAP: 30,
   UNLOCK_DAY: 17,
@@ -208,6 +209,7 @@ const LABELS = {
   OT_RATE:'加班費率', HOLIDAY_OT_RATE:'假日加班費率', PAY_RATE:'支薪費率', LEAVE_RATE:'請假扣款費率', LATE_FEE:'遲到扣款',
   ATT_REQUIRE_NO_LEAVE:'全勤條件：無請假', ATT_REQUIRE_NO_LATE:'全勤條件：無遲到',
   ENG_RATE:'美語津貼費率', MATH_RATE:'數學班津貼費率', MIX_RATE:'混班津貼費率', TUTOR_FIXED:'美語輔導津貼',
+  SICK_PCT:'病假扣款比例', LEAD_AS_BASE:'主管安親基準人數', LEAD_AS_RATE:'主管安親每人金額', LEAD_ENG_BASE:'主管美語基準人數', LEAD_ENG_RATE:'主管美語每人金額',
   CS_BASE:'帶班基準人數', CS_TIER:'帶班分段人數', CS_N1:'平時第一段', CS_N2:'平時第二段',
   CS_S1:'暑期第一段', CS_S2:'暑期第二段', CS_SUMMER:'暑期月份',
   AL_TABLE:'特休對照表', AL_STEP:'特休每年遞增', AL_CAP:'特休上限',
@@ -280,6 +282,11 @@ function render() {
       <div class="try">試算：<input type="number" data-try="leave" value="8"> 小時 → <span class="out" id="o_leave"></span></div>
     </div>
     <div class="f" style="--c:#DC2626">
+      <div class="name">病假扣款 <small>③ 應代扣</small></div>
+      <div class="expr">${V('病假時數')} ${O('×')} ${V('請假扣款費率')} ${O('×')} ${P('SICK_PCT','%')}</div>
+      <div class="try">試算：<input type="number" data-try="sick" value="8"> 小時 → <span class="out" id="o_sick"></span></div>
+    </div>
+    <div class="f" style="--c:#DC2626">
       <div class="name">遲到扣款 <small>③ 應代扣</small></div>
       <div class="expr">${V('遲到次數')} ${O('×')} ${P('LATE_FEE','元／次')}</div>
       <div class="try">試算：<input type="number" data-try="late" value="2"> 次 → <span class="out" id="o_late"></span></div>
@@ -316,6 +323,14 @@ function render() {
     <div class="f" style="--c:#8B5CF6">
       <div class="name">美語輔導津貼 <small>有 / 無 切換</small></div>
       <div class="expr">有 ${O('→')} ${P('TUTOR_FIXED','元／月')} ${O('；')} 無 ${O('→')} 0</div>
+    </div>
+    <div class="f" style="--c:#8B5CF6">
+      <div class="name">主管安親津貼 <small>當月</small></div>
+      <div class="expr">(${V('本月安親總人數')} ${O('−')} ${P('LEAD_AS_BASE','人')}) ${O('×')} ${P('LEAD_AS_RATE','元／人')}</div>
+    </div>
+    <div class="f" style="--c:#8B5CF6">
+      <div class="name">主管美語津貼 <small>當月</small></div>
+      <div class="expr">(${V('本月美語總人數')} ${O('−')} ${P('LEAD_ENG_BASE','人')}) ${O('×')} ${P('LEAD_ENG_RATE','元／人')}</div>
     </div>
   </div>
 
@@ -421,6 +436,7 @@ function calc() {
   set('o_hot', 'NT$ ' + fmt(Math.round(t('hot') * cfg.HOLIDAY_OT_RATE)));
   set('o_pay', 'NT$ ' + fmt(Math.round(t('pay') * cfg.PAY_RATE)));
   set('o_leave', '扣 NT$ ' + fmt(Math.round(t('leave') * cfg.LEAVE_RATE)));
+  set('o_sick', '扣 NT$ ' + fmt(Math.round(t('sick') * cfg.LEAVE_RATE * cfg.SICK_PCT / 100)));
   set('o_late', '扣 NT$ ' + fmt(t('late') * cfg.LATE_FEE));
   const m = t('csm') || 3;
   set('o_cs', 'NT$ ' + fmt(classSize(t('cs'), m)) + (isSummer(m) ? '（暑期）' : '（平時）'));
@@ -601,7 +617,7 @@ function toast(msg, type) {
 
 load();
 </script>
-<div style="position:fixed;right:12px;bottom:10px;z-index:9999;font:700 12px 'Courier New',monospace;color:#475569;background:rgba(255,255,255,.85);padding:3px 9px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.12)" title="版本（修改記錄請見主系統右下角）">V20261013V2045</div>
+<div style="position:fixed;right:12px;bottom:10px;z-index:9999;font:700 12px 'Courier New',monospace;color:#475569;background:rgba(255,255,255,.85);padding:3px 9px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.12)" title="版本（修改記錄請見主系統右下角）">V20261221V1030</div>
 <!-- 👁 密碼顯示／隱藏按鈕：自動加到每一個密碼欄位（含之後才產生的欄位） -->
 <style>
   .pwd-eye-wrap { position: relative; vertical-align: middle; max-width: 100%; }

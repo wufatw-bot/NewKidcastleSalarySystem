@@ -4268,6 +4268,7 @@
     PT_TEACH_RATE: 550, PT_TEACH_MIN: 550, PT_TEACH_MAX: 580, PT_ASSIST_RATE: 400,   // 美語授課津貼／與外師共同上課津貼 時薪
     ATT_REQUIRE_NO_LEAVE: true, ATT_REQUIRE_NO_LATE: true,
     ENG_RATE: 100, MATH_RATE: 100, MIX_RATE: 500, TUTOR_FIXED: 3000,
+    SICK_PCT: 50, LEAD_AS_BASE: 60, LEAD_AS_RATE: 300, LEAD_ENG_BASE: 80, LEAD_ENG_RATE: 200,   // 病假扣款比例；主管安親／美語津貼（全校人數超過基準的部分）
     CS_BASE: 15, CS_TIER: 20, CS_N1: 500, CS_N2: 1000, CS_S1: 1000, CS_S2: 1500, CS_SUMMER: '7,8',
     AL_TABLE: [[0.5,3],[1,7],[2,10],[3,14],[5,15],[10,16]], AL_STEP: 1, AL_CAP: 30,
     UNLOCK_DAY: 17,
@@ -5118,7 +5119,7 @@
   //   項目：把某個項目歸零（本月項目可限月份；可限員工、校區）
   //   執行前自動備份整份資料到雲端硬碟 Kidcastle_Backups；備份失敗就不刪除
   // ==========================================================================
-  const DEL_MONTH_ITEMS = ['加班時數','假日加班時數','支薪時數','請假時數','遲到次數','獎金','扣款','考試津貼','預繳津貼','安親人數','混班數','兼職美語授課時數','與外師共同上課時數','全勤','備註'];
+  const DEL_MONTH_ITEMS = ['加班時數','假日加班時數','支薪時數','請假時數','病假時數','本月安親總人數','主管安親津貼','本月美語總人數','主管美語津貼','同安總美語人數','遲到次數','獎金','扣款','考試津貼','預繳津貼','安親人數','混班數','兼職美語授課時數','與外師共同上課時數','全勤','備註'];
   const DEL_EMP_ITEMS = ['年資津貼','主管津貼','美語津貼','美語輔導津貼','數學班津貼','帶班人數津貼','混班津貼','數學津貼',
                          '留班獎金','考試獎金','其他津貼','補貼公會投保勞保','補貼公會健保自付','補貼健保眷屬','補貼退休金','現金給付',
                          ...KC_EMP_EXPORT_KEYS.filter(k => k !== '帶班班別')];
@@ -6183,7 +6184,7 @@
   let _dataImpPlan = [];
   const DATA_IMP_MATCH_ONLY = ['員工編號', '員工姓名', '身份證字號'];
   const DATA_IMP_ALIASES = { '行政': '美語部行政', '授課職等': '職等', '本月備註': '本月備註', '員工備註': '備註',
-                             'id': '員工編號', '姓名': '員工姓名', '身分證字號': '身份證字號', '身分證': '身份證字號', '身份證': '身份證字號' };
+                             '事假時數': '請假時數', 'id': '員工編號', '姓名': '員工姓名', '身分證字號': '身份證字號', '身分證': '身份證字號', '身份證': '身份證字號' };
   function dataImpFieldDefs() {
     const defs = new Map();
     DATA_IMP_MATCH_ONLY.forEach(k => defs.set(k, { key: k, scope: 'match' }));
@@ -6232,7 +6233,7 @@
   }
   function dataImpFmt(v) { return v == null || v === '' ? '（空）' : (typeof v === 'number' ? fmtNT(v) : String(v)); }
   function dataImpTemplateCols(kind) {
-    const monthly = ['加班時數', '假日加班時數', '支薪時數', '請假時數', '遲到次數', '全勤', ...PT_HOURS_KEYS, ...KC_HOURLY_ITEMS.map(i => i.hoursKey), '本月備註'];
+    const monthly = ['加班時數', '假日加班時數', '支薪時數', '請假時數', '病假時數', ...LEAD_BONUS.flatMap(b => [b.countKey, b.moneyKey]), '遲到次數', '全勤', ...PT_HOURS_KEYS, ...KC_HOURLY_ITEMS.map(i => i.hoursKey), '本月備註'];
     const kc = ['帶班數', '帶班班別', '帶班數津貼', '職等', '美語帶班人數', '美語帶班人數津貼', 'Writing人數', 'Writing人數津貼',
                 '奇趣線上教材', '美語部行政', ...PT_PAIRS.map(p => p.rateKey)];
     if (kind === 'monthly') return monthly;
@@ -6285,11 +6286,15 @@
   //   欄位對應的目標 t：
   //     'skip' 略過｜系統欄位 key（dataImpFieldDefs）｜'month' 月份｜'att' 當月實發全勤獎金
   //     'item' 其他津貼明細的一個項目（名目 = col.name）｜'check:XXX' 不寫入，只和系統算出的值核對
-  const DATA_IMP_CHECKS = ['津貼合計', '加班費', '支薪金額', '請假扣款', '遲到扣款', '應發薪資', '實領'];
+  const DATA_IMP_CHECKS = ['津貼合計', '加班費', '支薪金額', '請假扣款', '事假扣款', '病假扣款', '遲到扣款', '應發薪資', '實領'];
   // 欄名和系統變數不同時的建議（使用者要在畫面上確認）
   const DATA_IMP_SUGGEST = [
     [/^安親帶班人數/, { t: '帶班人數' }],
-    [/總美語|美語總人數/, { t: 'skip', why: '這是人數，不是金額；匯入成津貼會把人數當成錢加進薪資' }],
+    [/^備註.*安親人數|^(本月|全校)安親(總)?人數/, { t: '本月安親總人數', why: '全校安親人數；用來核對「主管安親津貼」' }],
+    [/^備註.*美語人數|^(本月|全校)美語(總)?人數/, { t: '本月美語總人數', why: '全校美語人數；用來核對「主管美語津貼」' }],
+    [/總美語|美語總人數/, { t: '同安總美語人數', why: '只記錄人數，不會加進薪資' }],
+    [/^事假.*扣款/, { t: 'check:事假扣款' }],
+    [/^病假.*扣款/, { t: 'check:病假扣款' }],
     [/^加班(津貼|費)/, { t: 'check:加班費' }],
     [/^請假扣款/, { t: 'check:請假扣款' }],
     [/^遲到扣款/, { t: 'check:遲到扣款' }],
@@ -6301,9 +6306,12 @@
     [/^其他扣款/, { t: '扣款' }],
     [/^外校津貼/, { t: '混班津貼', why: '系統的「混班津貼」就是這個金額；另外新增項目會重複計算' }],
     [/^其他獎金/, { t: '其他津貼', why: '月薪表的「其他獎金」是其他津貼的總額，不是額外再加一筆' }],
-    [/^備註.*(特殊|說明)/, { t: '本月備註' }],
+    [/^備註.*(特殊|說明)/, { t: '本月備註', why: '會顯示在當月薪水條的備註' }],
     [/^備註.*人數/, { t: 'skip', why: '校區人數統計，不影響薪資；要留在薪資條可改連「本月備註」' }]
   ];
+  // V20261221V1030 新增了合適的變數：v 小於 3 的舊對應（例如 病假時數→請假類別、主管美語津貼→美語人數）不再沿用
+  const DATA_IMP_NEW_VARS = /總美語|備註.*(人數|說明|特殊)|^事假|^病假|^主管(安親|美語)津貼|^其他扣款/;
+  const DATA_IMP_OPT_LABEL = { '請假時數': '請假時數（事假，只算當月）', '病假時數': '病假時數（只算當月，扣一半）', '結構性請假時數': '結構性請假時數（⚠ 每個月都扣）' };
   // V20261220V1600～V1830 的建議會重複計算：這些欄位不沿用當時記住的對應（沒有 v 的就是舊的）
   const DATA_IMP_OLD_WRONG = /總美語|美語總人數|^外校津貼|^其他獎金|^美語輔導津貼/;
   // 當時多建立的其他津貼項目（沒有備註、名稱固定；「總人數」那筆金額其實是人數）
@@ -6417,7 +6425,7 @@
       c.name = ''; c.why = '';
       const set = (t, st, name, why) => { c.t = t; c.st = st; c.name = name || ''; c.why = why || ''; };
       const exact = dataImpMapHeader(c.raw, defs), sug = DATA_IMP_SUGGEST.find(([re]) => re.test(n));
-      const stale = saved[n] && !saved[n].v && DATA_IMP_OLD_WRONG.test(n);
+      const stale = saved[n] && ((!saved[n].v && DATA_IMP_OLD_WRONG.test(n)) || ((saved[n].v || 0) < 3 && DATA_IMP_NEW_VARS.test(n)));
       if (!stale && Object.prototype.hasOwnProperty.call(saved, n) && impValidTarget(saved[n], defs)) set(saved[n].t, 'saved', saved[n].name);
       else if (/^月份/.test(n)) set('month', 'exact');
       else if (exact === '全勤獎金' && hasMonth && !hasAtt) set('att', 'suggest', '', '月薪表的全勤獎金通常是當月實發：0 會記為「本月非全勤」，員工的全勤獎金額度不變');
@@ -6454,13 +6462,15 @@
     const kcKeys = new Set(dataImpTemplateCols('kc'));
     const emp = defs.filter(([, d]) => d.scope === 'emp');
     const salKeys = new Set(['底薪', '年資津貼', '主管津貼', '美語人數', '美語津貼', '美語輔導津貼', '數學班人數', '數學班津貼', '帶班人數', '帶班人數津貼', '混班校數', '混班津貼', '數學津貼', '留班獎金', '考試獎金']);
+    const leadKeys = new Set(monthlyExtraFields().filter(f => f.lead).map(f => f.key));
     return opt('', '— 請選擇 —') + opt('skip', '🚫 略過這一欄') +
       grp('建立／更新其他津貼項目', [opt('item', '➕ 其他津貼項目（自訂名稱）')]) +
       grp('對應員工與月份', [...DATA_IMP_MATCH_ONLY.map(k => opt(k, k)), opt('month', '月份')]) +
       grp('員工資料：薪資組成', [...emp.filter(([k]) => salKeys.has(k)).map(([k]) => opt(k, k)),
         opt('att', '全勤獎金（當月實發，0＝非全勤）'), opt('全勤獎金', '全勤獎金（員工固定額度）'), opt('eng', '美語津貼＋美語輔導津貼（合計）'), opt('其他津貼', '其他津貼（總額）')]) +
-      grp('當月薪資紀錄', defs.filter(([, d]) => d.scope === 'sal').map(([k]) => opt(k, k))) +
-      grp('員工資料：其他', emp.filter(([k]) => !salKeys.has(k) && !kcKeys.has(k) && !['全勤獎金', '其他津貼'].includes(k)).map(([k]) => opt(k, k))) +
+      grp('當月：主管人數津貼', defs.filter(([k]) => leadKeys.has(k)).map(([k]) => opt(k, k))) +
+      grp('當月薪資紀錄', defs.filter(([k, d]) => d.scope === 'sal' && !leadKeys.has(k)).map(([k]) => opt(k, DATA_IMP_OPT_LABEL[k] || k))) +
+      grp('員工資料：其他', emp.filter(([k]) => !salKeys.has(k) && !kcKeys.has(k) && !['全勤獎金', '其他津貼'].includes(k)).map(([k]) => opt(k, DATA_IMP_OPT_LABEL[k] || k))) +
       grp('員工資料：美語部項目', emp.filter(([k]) => kcKeys.has(k)).map(([k]) => opt(k, k))) +
       grp('只核對、不寫入（系統自動計算）', DATA_IMP_CHECKS.map(k => opt('check:' + k, '核對 ' + k)));
   }
@@ -6596,7 +6606,12 @@
       const given = {}, notes = [], items = [], checks = [];
       const cleared = [], rowHasNum = _imp.cols.some(c => c.t && !['skip', 'month'].includes(c.t) && !(defs.get(c.t) && defs.get(c.t).scope === 'match') && impNum(cell(c)) != null);
       let att = null, excelSum = 0;
-      const allowKeys = new Set(['年資津貼', '主管津貼', '美語津貼', '美語輔導津貼', '數學班津貼', '帶班人數津貼', '混班津貼', '數學津貼', '留班獎金', '考試獎金', '其他津貼', '獎金', '考試津貼', '預繳津貼', ...KC_ALLOW_KEYS]);
+      const allowKeys = new Set(['年資津貼', '主管津貼', '美語津貼', '美語輔導津貼', '數學班津貼', '帶班人數津貼', '混班津貼', '數學津貼', '留班獎金', '考試獎金', '其他津貼', '獎金', '考試津貼', '預繳津貼', ...LEAD_BONUS.map(b => b.moneyKey), ...KC_ALLOW_KEYS]);
+      const useFormula = new Set(), filled = /^(已填|同上|同前|不變|照舊)$/;
+      const countCell = mk => {   // 這個津貼對應的人數欄在這一列的內容
+        const k = (Object.entries(ALLOWANCE_AUTO_FORMULA).find(([, s]) => s.moneyKey === mk) || [])[0] || (LEAD_BONUS.find(b => b.moneyKey === mk) || {}).countKey;
+        const c = k && _imp.cols.find(x => x.t === k); return c ? cell(c) : null;
+      };
       _imp.cols.forEach(c => {
         if (!c.t || c.t === 'skip' || c.t === 'month') return;
         const d = defs.get(c.t), v = cell(c);
@@ -6609,7 +6624,13 @@
           : c.t === 'item' ? Number(((emp['其他津貼明細'] || []).find(x => x && impNorm(x.name) === impNorm(c.name)) || {}).amount) || 0
           : d.scope === 'sal' ? sal0[d.key] : emp[d.key];
         const info = p.cells[c.i] = { raw: v instanceof Date ? bulkEmpYmd(v) : v, old, changed: false };
+        if (def.type === 'num' && filled.test(String(v == null ? '' : v).trim())) { p.warns.push(`${c.raw} 寫「${String(v).trim()}」：維持系統目前的值 ${fmtNT(Number(old) || 0)}`); return; }
         let r = dataImpParseValue(def, v);
+        if (r.skip && d && !_imp.keepBlank) {   // 津貼空白但有填人數 → 依公式算；人數寫「已填」→ 不變
+          const n = countCell(d.key);
+          if (impNum(n) > 0) { useFormula.add(d.key); return; }
+          if (filled.test(String(n == null ? '' : n).trim())) return;
+        }
         if (r.skip && !_imp.keepBlank && rowHasNum && def.type === 'num' && (c.filled || (row.line + ':' + c.i) in _imp.edits) &&
             (numeric || d.scope === 'sal' || DATA_IMP_CLEARABLE.has(c.t))) {
           r = { val: 0 };
@@ -6656,11 +6677,25 @@
         p.warns.push(`其他津貼明細會變成：${after.length ? after.map(x => `${x.name} ${fmtNT(x.amount)}`).join('、') : '（清空）'}`);
       }
       // 人數／班數 ↔ 津貼：沒給津貼就依公式算；兩個都給但和公式不同 → 提醒
+      LEAD_BONUS.filter(b => b.countKey in given).forEach(b => {
+        const val = leadBonus(b, given[b.countKey]);
+        if (b.moneyKey in given) { if (given[b.countKey] && given[b.moneyKey] !== val) p.warns.push(`${b.moneyKey}：Excel ${fmtNT(given[b.moneyKey])}，依公式 ${fmtNT(given[b.countKey])} 人應為 ${fmtNT(val)}；會寫入 Excel 的值`); }
+        else if (given[b.countKey] && (Number(sal0[b.moneyKey]) || 0) !== val) p.changes.push({ scope: 'sal', key: b.moneyKey, label: b.moneyKey + '（自動）', old: sal0[b.moneyKey], val });
+      });
+      const tutor = (Number(given['美語津貼']) || 0) + (Number(given['美語輔導津貼']) || 0);
+      if (Number(given['主管美語津貼']) > 0 && tutor > 0) p.warns.push(`「美語輔導津貼」${fmtNT(tutor)} 和「主管美語津貼」${fmtNT(given['主管美語津貼'])} 會同時發放；如果是同一筆，請把其中一格改成 0`);
+      if ('請假時數' in given) {
+        const fix = Number(emp['結構性請假時數']) || 0, hc = _imp.cols.find(c => c.t === '請假時數'), was = hc && (DATA.importMappings || {})[impNorm(hc.raw)];
+        if (fix && fix === given['請假時數'] && was && was.t === '結構性請假時數') {   // 舊版沒有當月事假的選項，曾寫到每月固定扣的欄位
+          p.changes.push({ scope: 'emp', key: '結構性請假時數', label: '結構性請假時數', old: fix, val: 0 });
+          p.warns.push(`上次匯入把事假 ${fix} 小時寫到「結構性請假時數」（每個月都扣），這次改記在 ${month} 當月`);
+        } else if (fix) p.warns.push(`員工資料另有「結構性請假時數」${fix} 小時，每個月都會扣 ${fmtNT(Math.round(fix * Number(FC('LEAVE_RATE'))))}`);
+      }
       const formula = (k, n) => ALLOWANCE_AUTO_FORMULA[k].moneyKey === '帶班人數津貼' ? computeClassSizeAllowance(n, month) : ALLOWANCE_AUTO_FORMULA[k].compute(Number(n) || 0);
       Object.keys(ALLOWANCE_AUTO_FORMULA).filter(k => k in given).forEach(k => {
         const mk = ALLOWANCE_AUTO_FORMULA[k].moneyKey, val = formula(k, given[k]);
         if (mk in given) { if (given[mk] !== val) p.warns.push(`${mk}：Excel ${fmtNT(given[mk])}，依公式 ${fmtNT(given[k])} 人（班）應為 ${fmtNT(val)}；會寫入 Excel 的值`); }
-        else if (p.changes.some(c => c.key === k) && (Number(emp[mk]) || 0) !== val) p.changes.push({ scope: 'emp', key: mk, label: mk + '（自動）', old: emp[mk], val });
+        else if ((useFormula.has(mk) || p.changes.some(c => c.key === k)) && (Number(emp[mk]) || 0) !== val) p.changes.push({ scope: 'emp', key: mk, label: mk + '（自動）', old: emp[mk], val });
       });
       // 試算：在副本上套用，得到匯入後的薪資
       const run = withRow => {
@@ -6677,9 +6712,9 @@
       }
       const { e2, s2, r } = run(true);
       p.after = r.net;
-      const sys = { '津貼合計': impAllowTotal(e2, r, s2), '加班費': r.otPay, '支薪金額': r.payAmt, '請假扣款': r.leaveD, '遲到扣款': r.lateD, '應發薪資': r.gross, '實領': r.net };
+      const sys = { '津貼合計': impAllowTotal(e2, r, s2), '加班費': r.otPay, '支薪金額': r.payAmt, '請假扣款': r.leaveD, '事假扣款': r.leaveD - r.sickD, '病假扣款': r.sickD, '遲到扣款': r.lateD, '應發薪資': r.gross, '實領': r.net };
       checks.forEach(([k, n, raw]) => {
-        if (n === sys[k]) return;
+        if (n === sys[k] || (/扣款$/.test(k) && Math.abs(n) === sys[k])) return;   // Excel 的扣款常寫成負數
         if (k === '津貼合計' && n === sys[k] + ['補貼公會投保勞保', '補貼公會健保自付', '補貼退休金', '補貼健保眷屬'].reduce((t, x) => t + (Number(e2[x]) || 0), 0)) return;   // Excel 的合計含勞健保補貼
         p.warns.push(k === '津貼合計'
           ? `${raw}：Excel ${fmtNT(n)}，匯入後系統 ${fmtNT(sys[k])}（Excel 各津貼欄加總 ${fmtNT(excelSum)}）`
@@ -6784,7 +6819,7 @@
       if (remember) {
         DATA.importMappings = Object.assign({}, DATA.importMappings);
         // 整欄空白的不記住，否則之後有內容時會被默默略過
-        _imp.cols.filter(c => c.filled || c.st === 'manual').forEach(c => { DATA.importMappings[impNorm(c.raw)] = c.t === 'item' ? { t: 'item', name: c.name.trim(), v: 2 } : { t: c.t, v: 2 }; });
+        _imp.cols.filter(c => c.filled || c.st === 'manual').forEach(c => { DATA.importMappings[impNorm(c.raw)] = c.t === 'item' ? { t: 'item', name: c.name.trim(), v: 3 } : { t: c.t, v: 3 }; });
       }
       showLoadingOverlay('☁ 正在寫入雲端…');
       const j = await cloudPost('write', { data: DATA });
@@ -7319,18 +7354,39 @@
     return s;
   }
 
+  // 主管人數津貼（當月）：(全校人數 − 基準) × 費率；費率在公式設定頁
+  var LEAD_BONUS = [
+    { countKey: '本月安親總人數', moneyKey: '主管安親津貼', en: 'Lead After-school Bonus', base: 'LEAD_AS_BASE', rate: 'LEAD_AS_RATE' },
+    { countKey: '本月美語總人數', moneyKey: '主管美語津貼', en: 'Lead English Bonus', base: 'LEAD_ENG_BASE', rate: 'LEAD_ENG_RATE' }
+  ];
+  function leadBonus(b, n) { return Math.max(0, Math.round(((Number(n) || 0) - Number(FC(b.base))) * Number(FC(b.rate)))); }
+  // 輸入全校人數 → 自動帶出津貼（仍可手動改金額）；回傳有更新的津貼
+  function applyLeadBonus(sal, field) {
+    const b = LEAD_BONUS.find(x => x.countKey === field);
+    if (b) sal[b.moneyKey] = leadBonus(b, sal[field]);
+    return b;
+  }
+  // 病假扣款 = 病假時數 × 請假扣款費率 × 病假扣款比例（預設 50%）
+  function sickDeduct(sal) { return Math.round((Number(sal && sal['病假時數']) || 0) * Number(FC('LEAVE_RATE')) * Number(FC('SICK_PCT')) / 100); }
+
   // 已從「主管輸入」與「老闆輸入」移除的本月欄位（舊資料仍保留在雲端，薪水條照常計算顯示）
   const REMOVED_INPUT_KEYS = ['獎金','扣款','全勤','安親人數','考試津貼','預繳津貼','混班數'];
 
   // -------- 主管/老闆 本月輸入新增欄位（存於當月薪資紀錄 sal）--------
   // kind: 'money' = 金額，列入 (B) 非固定支付並計入實領；'count' = 人數/數量，只做資訊顯示、不計入金額
   // kind: 'hours' = 時數（兼職美語），金額由 partTimePay() 依時薪計算
+  // lead: 主管的全校人數津貼（V20261221V1030），只在有主管津貼的員工或已有數字時顯示
   function monthlyExtraFields() {
     return [
       { key: '安親人數',         label: '安親人數',          en: 'After-school (人)', kind: 'count' },
       { key: '考試津貼',         label: '考試津貼',          en: 'Exam Allowance',    kind: 'money' },
       { key: '預繳津貼',         label: '預繳津貼',          en: 'Prepay Allowance',  kind: 'money' },
       { key: '混班數',           label: '混班數',            en: 'Mixed Classes',     kind: 'count' },
+      { key: '病假時數',         label: '病假時數',          en: 'Sick Leave (時)',    kind: 'sick', step: 0.5 },
+      ...LEAD_BONUS.flatMap(b => [
+        { key: b.countKey, label: b.countKey, en: '(人)', kind: 'count', lead: true },
+        { key: b.moneyKey, label: b.moneyKey, en: b.en, kind: 'money', lead: true }]),
+      { key: '同安總美語人數',   label: '同安總美語人數',    en: '(人)', kind: 'count', lead: true },
       { key: '兼職美語授課時數',       label: '兼職美語授課時數',       en: 'English Teaching Hours', kind: 'hours', step: 0.5 },
       { key: '與外師共同上課時數', label: '與外師共同上課時數', en: 'Co-teaching Hours',      kind: 'hours', step: 0.5 },
       ...KC_HOURLY_ITEMS.map(i => ({ key: i.hoursKey, label: i.label.replace(/（.*）/, '') + ' 時數', en: i.en + ' Hours', kind: 'hours', step: 0.5 }))
@@ -7355,7 +7411,7 @@
     const ov = String((sal && sal['全勤']) || '');
     if (ov === '全勤') return amt;
     if (ov === '非全勤') return 0;
-    const leaveH = Number(sal && sal['請假時數']) || 0, lateCnt = Number(sal && sal['遲到次數']) || 0;
+    const leaveH = (Number(sal && sal['請假時數']) || 0) + (Number(sal && sal['病假時數']) || 0), lateCnt = Number(sal && sal['遲到次數']) || 0;
     const ok = (!FC('ATT_REQUIRE_NO_LEAVE') || leaveH === 0) && (!FC('ATT_REQUIRE_NO_LATE') || lateCnt === 0);
     return ok ? amt : 0;
   }
@@ -7375,7 +7431,8 @@
     const payAmt = Math.round(payHours * PAY_RATE);
     const leaveH = totalLeaveHours(emp, sal);
     const LEAVE_RATE = Number(FC('LEAVE_RATE'));   // 請假扣款 = 請假時數 × 費率
-    const leaveD = Math.round(leaveH * LEAVE_RATE);
+    const sickD = sickDeduct(sal);
+    const leaveD = Math.round(leaveH * LEAVE_RATE) + sickD;   // 請假扣款合計（事假＋病假）
     const lateCnt = Number(sal['遲到次數']) || 0;
     const lateD = lateCnt * Number(FC('LATE_FEE'));
 
@@ -7416,7 +7473,7 @@
     sal['請假扣款'] = leaveD;
     sal['遲到扣款'] = lateD;
 
-    return { hourly, otPay, payAmt, leaveD, lateD, attBonus, extraMoney, allowSum, fixedPay, seg, segAdj, gross, totalDeduct, cashPay, net };
+    return { hourly, otPay, payAmt, leaveD, sickD, lateD, attBonus, extraMoney, allowSum, fixedPay, seg, segAdj, gross, totalDeduct, cashPay, net };
   }
 
   // Excel 匯出：學期班薪資（沒有分段時＝在職期間薪資）、寒假班薪資、調整額；整月照原月薪的人留白
@@ -8293,12 +8350,14 @@
       ['結構性請假時數 Fixed Leave Hours', Number(emp['結構性請假時數']) || 0],
       ['當月請假時數 Leave Hours', Number(sal['請假時數']) || 0],
       [`請假扣款 Leave Deduct (×${FC('LEAVE_RATE')}/hr)`, Math.round(totalLeaveHours(emp, sal) * Number(FC('LEAVE_RATE')))],
+      ['病假時數 Sick Hours', Number(sal['病假時數']) || 0],
+      [`病假扣款 Sick Deduct (${FC('SICK_PCT')}%)`, sickDeduct(sal)],
       ['遲到扣款 Late', sal['遲到扣款']],
       ['扣款 Deduction', sal['扣款']]
     ];
     // Exclude 請假時數 from sum (it's hours, not money) — only the 請假扣款 (money) counts
     const subC = deductions
-      .filter(([k]) => !k.includes('請假時數'))
+      .filter(([k]) => !/(請假|病假)時數/.test(k))
       .reduce((s, [_, v]) => s + (Number(v) || 0), 0);
 
     // D — 現金給付 (Cash already paid; subtracted from final net)
@@ -8543,11 +8602,13 @@
       ['結構性請假時數', Number(emp['結構性請假時數']) || 0],
       ['當月請假時數',   Number(sal['請假時數']) || 0],
       [`請假扣款 (×${FC('LEAVE_RATE')}/時)`, Math.round(totalLeaveHours(emp, sal) * Number(FC('LEAVE_RATE')))],
+      ['病假時數', Number(sal['病假時數']) || 0],
+      [`病假扣款 (${FC('SICK_PCT')}%)`, sickDeduct(sal)],
       ['遲到扣款',   sal['遲到扣款']],
       ['扣款',       sal['扣款']]
     ];
     const subC = deductions
-      .filter(([k]) => !k.includes('請假時數'))
+      .filter(([k]) => !/(請假|病假)時數/.test(k))
       .reduce((s, [_, v]) => s + (Number(v) || 0), 0);
     const subD = Number(emp['現金給付']) || 0;
     const net = subA + subB - subC - subD;
@@ -8680,6 +8741,8 @@
         ['考試津貼',   '考試津貼 Exam Allowance'],
         ['預繳津貼',   '預繳津貼 Prepay Allowance'],
         ['獎金',       '獎金 Bonus'],
+        ['主管安親津貼', '主管安親津貼 Lead After-school Bonus'],
+        ['主管美語津貼', '主管美語津貼 Lead English Bonus'],
         ['安親人數',         '安親人數'],
         ['混班數',           '混班數']
       ]
@@ -8694,6 +8757,8 @@
         ['結構性請假時數', '結構性請假時數 Fixed Leave Hours'],
         ['當月請假時數',   '當月請假時數 Leave Hours'],
         ['請假扣款',   '請假扣款 Leave Deduct'],
+        ['病假時數',   '病假時數 Sick Hours'],
+        ['病假扣款',   '病假扣款 Sick Deduct'],
         ['遲到扣款',   '遲到扣款 Late'],
         ['扣款',       '扣款 Deduction']
       ]
@@ -8953,7 +9018,7 @@
     { key: '獎金',     type: 'num', min: 0, max: 999999, step: 1 },
     { key: '扣款',     type: 'num', min: 0, max: 999999, step: 1 },
     { key: '全勤',     type: 'att' },
-    ...monthlyExtraFields().map(f => f.kind === 'money'
+    ...monthlyExtraFields().filter(f => !f.lead).map(f => f.kind === 'money'
       ? { key: f.key, type: 'num', min: 0, max: 999999, step: 1 }
       : { key: f.key, type: 'num', min: 0, max: 9999,   step: f.step || 1 }),
     { key: '備註',     type: 'text' }
@@ -8973,9 +9038,10 @@
     if (tr.dataset.sig === sig) return;
     tr.dataset.sig = sig;
     const extra = Object.fromEntries(monthlyExtraFields().map(f => [f.key, f.label]));
-    const label = { '請假時數': '當月請假時數', '全勤': '本月全勤', ...extra };
+    const label = { '請假時數': '當月請假時數（事假）', '全勤': '本月全勤', ...extra };
     const title = {
       '支薪時數': `支薪金額 = 支薪時數 × ${FC('PAY_RATE')} 元`,
+      '病假時數': `病假扣款 = 病假時數 × ${FC('LEAVE_RATE')} 元 × ${FC('SICK_PCT')}%`,
       '請假時數': `請假扣款 = (結構性請假時數 + 當月請假時數) × ${FC('LEAVE_RATE')} 元`
     };
     tr.innerHTML = '<th style="text-align:left;padding-left:12px;">員工</th><th>校區</th>' +
@@ -9634,7 +9700,7 @@
       totalBonus += Number(sal['獎金']) || 0;
       totalDeduct += r.totalDeduct + (Number(sal['扣款']) || 0);
       totalOT += Number(sal['加班時數']) || 0;
-      totalLeave += Number(sal['請假時數']) || 0;
+      totalLeave += (Number(sal['請假時數']) || 0) + (Number(sal['病假時數']) || 0);
       totalLate += Number(sal['遲到次數']) || 0;
       perEmp.push({ emp, sal, ...r });
       if (byCampus[emp['校區']]) {
@@ -9678,7 +9744,7 @@
         });
       }
       // High leave hours
-      const leaveH = Number(s['請假時數']) || 0;
+      const leaveH = (Number(s['請假時數']) || 0) + (Number(s['病假時數']) || 0);
       if (leaveH >= Number(FC('ALERT_LEAVE_H'))) {
         alerts.push({
           level: 'warn', icon: '🏖️',
@@ -10804,6 +10870,7 @@
     MGR_PERM_GROUPS.forEach(g => g.keys.forEach(k => { d[k] = 'edit'; }));
     d['員工編號'] = 'view';
     d['特休資訊'] = 'view';
+    monthlyExtraFields().filter(f => f.lead).forEach(f => { d['mgr:' + f.key] = 'hidden'; });   // 主管自己的津貼，預設不開放
     d['mgr:支薪時數'] = 'view';   // 支薪時數預設只有老闆能改，可在權限設定開放給主管
     ['底薪','年資津貼','主管津貼','職等','美語授課時薪','與外師共同上課時薪'].forEach(k => d[k] = 'hidden');
     MGR_PERM_GROUPS[2].keys.forEach(k => d[k] = 'hidden');
@@ -11547,7 +11614,7 @@
     { key: '加班時數', label: '加班時數 OT Hours',      min: 0,       max: 200,    step: 0.5 },
     { key: '支薪時數', label: '支薪時數 Paid Hours',    min: 0,       max: 400,    step: 0.5 },
     { key: '假日加班時數', label: '假日加班時數 Holiday OT Hours', min: 0, max: 200, step: 0.5 },   // 2 欄排版：落在加班時數正下方
-    { key: '請假時數', label: '請假時數 Leave Hours',    min: 0,       max: 200,    step: 0.5 },
+    { key: '請假時數', label: '請假時數（事假） Leave Hours',    min: 0,       max: 200,    step: 0.5 },
     { key: '遲到次數', label: '遲到次數 Late Count',     min: 0,       max: 50,     step: 1 },
     { key: '獎金',     label: '獎金 Bonus',              min: 0,       max: 999999, step: 1 },
     { key: '扣款',     label: '扣款 Deduction',          min: 0,       max: 999999, step: 1 },
@@ -11567,7 +11634,10 @@
     // 兼職美語時數只給美語部／兼職美語員工（或本月已有時數）顯示
     const ptKeys = monthlyExtraFields().filter(f => f.kind === 'hours').map(f => f.key);
     const showPt = emp && (emp['校區'] === KC_CAMPUS || emp['職位'] === '兼職美語');
+    const leadKeys = monthlyExtraFields().filter(f => f.lead).map(f => f.key);
+    const showLead = emp && (Number(emp['主管津貼']) > 0 || /主任|組長|主管|園長/.test(emp['職位'] || ''));
     const fieldsHtml = DRAWER_MONTHLY_FIELDS
+      .filter(f => !leadKeys.includes(f.key) || showLead || (Number(sal[f.key]) || 0) !== 0)
       .filter(f => !PT_HOURS_KEYS.includes(f.key) && !KC_HOURLY_ITEMS.some(i => i.hoursKey === f.key))   // 美語的時數都放在「🏰 美語部項目」
       .filter(f => !ptKeys.includes(f.key) || showPt || (Number(sal[f.key]) || 0) !== 0)
       .map(f => {
@@ -11653,6 +11723,8 @@
       if (max !== null && num > max) { inp.classList.add('invalid'); return; }
       inp.classList.remove('invalid');
       sal[field] = num;
+      const lb = applyLeadBonus(sal, field), moneyInp = lb && document.querySelector(`#drawerMonthlySection [data-sal-key="${lb.moneyKey}"]`);
+      if (moneyInp) moneyInp.value = sal[lb.moneyKey];
     }
     const emp = findEmployee(_editingEid);
     if (emp) {
@@ -12797,6 +12869,15 @@
   // 每次修改系統：在陣列「最上面」新增一筆。版本格式 VyyyymmddVhhmm（例：V20261009V2100 = 2026/10/09 21:00）
   const APP_CHANGELOG = [
     {
+      version: 'V20261221V1030', date: '2026-12-21 10:30',
+      changes: [
+        '新增當月變數：病假時數、本月安親總人數、主管安親津貼、本月美語總人數、主管美語津貼、同安總美語人數；資料匯入可直接連結，也會計入薪資與薪水條',
+        '病假扣款＝病假時數 × 請假扣款費率 × 50%；主管安親津貼＝(人數−60)×300；主管美語津貼＝(人數−80)×200。數字可在公式設定頁修改',
+        '資料匯入：「事假時數」改連到只算當月的請假時數（之前只能選到每月都扣的結構性請假時數）；新增事假扣款、病假扣款核對，Excel 寫負數也能比對',
+        '資料匯入：人數寫「已填」會維持原值，不再整列無法匯入；津貼空白但有填人數時依公式計算'
+      ]
+    },
+    {
       version: 'V20261220V2130', date: '2026-12-20 21:30',
       changes: [
         '🛡 主管權限設定新增「可瀏覽／編輯的校區」：每個校區可設為可編輯、只能看、不可看；可套用到該校所有主管，或替單一帳號個別設定',
@@ -13263,6 +13344,8 @@
     { id: 'HOLIDAY_OT_RATE', label: '假日加班費率', col: 0, g: 'P', desc: '假日加班每小時加班費', formula: '預設 180 元／小時', where: [W_FORM], who: '老闆' },
     { id: 'PAY_RATE', label: '支薪費率', col: 0, g: 'P', desc: '支薪時數的時薪', formula: '預設 180 元／小時', where: [W_FORM], who: '老闆' },
     { id: 'LEAVE_RATE', label: '請假扣款費率', col: 0, g: 'P', desc: '每請假 1 小時扣多少', formula: '預設 133 元／小時', where: [W_FORM], who: '老闆' },
+    { id: 'SICK_PCT', label: '病假扣款比例', col: 0, g: 'P', desc: '病假扣款占請假扣款費率的比例', formula: '預設 50%', where: [W_FORM], who: '老闆' },
+    { id: 'LEAD_PARAMS', label: '主管人數津貼規則', col: 0, g: 'P', desc: '主管安親／美語津貼的基準人數與每人金額', formula: '安親：超過 60 人 × 300\n美語：超過 80 人 × 200', where: [W_FORM], who: '老闆' },
     { id: 'LATE_FEE', label: '遲到扣款', col: 0, g: 'P', desc: '每遲到 1 次扣多少', formula: '預設 100 元／次', where: [W_FORM], who: '老闆' },
     { id: 'ATT_RULE', label: '全勤條件', col: 0, g: 'P', desc: '什麼情況算全勤', formula: '預設：當月請假 0 小時 且 遲到 0 次', where: [W_FORM], who: '老闆' },
     { id: 'ENG_RATE', label: '美語津貼費率', col: 0, g: 'P', desc: '每位美語學生的津貼', formula: '預設 100 元／人', where: [W_FORM], who: '老闆' },
@@ -13282,6 +13365,9 @@
     { id: '假日加班時數', col: 1, g: 'M', desc: '當月假日加班時數', where: [W_MGR('假日加班時數'), W_SAL('假日加班時數')], who: '主管、老闆' },
     { id: '支薪時數', col: 1, g: 'M', desc: '當月另外支薪的時數', where: [W_MGR('支薪時數'), W_SAL('支薪時數')], who: '主管、老闆' },
     { id: '請假時數', col: 1, g: 'M', desc: '當月請假時數', where: [W_MGR('請假時數'), W_SAL('請假時數')], who: '主管、老闆' },
+    { id: '病假時數', col: 1, g: 'M', desc: '當月病假時數（扣款比例預設一半）', where: [W_MGR('病假時數'), W_SAL('病假時數')], who: '主管、老闆' },
+    { id: '本月安親總人數', col: 1, g: 'M', desc: '全校安親人數，用來算主管安親津貼', where: [W_SAL('本月安親總人數')], who: '老闆' },
+    { id: '本月美語總人數', col: 1, g: 'M', desc: '全校美語人數，用來算主管美語津貼', where: [W_SAL('本月美語總人數')], who: '老闆' },
     { id: '遲到次數', col: 1, g: 'M', desc: '當月遲到次數', where: [W_MGR('遲到次數'), W_SAL('遲到次數')], who: '主管、老闆' },
     { id: '兼職美語授課時數', col: 1, g: 'M', desc: '當月兼職美語授課時數（美語部／兼職美語）', where: [W_MGR('兼職美語授課時數'), W_SAL('兼職美語授課時數')], who: '主管、老闆' },
     { id: '與外師共同上課時數', col: 1, g: 'M', desc: '當月與外師共同上課時數（美語部／兼職美語）', where: [W_MGR('與外師共同上課時數'), W_SAL('與外師共同上課時數')], who: '主管、老闆' },
@@ -13320,7 +13406,8 @@
     // ④ 自動計算
     { id: '加班費', col: 3, g: 'C', desc: '自動計算', formula: '加班費 = 加班時數 × 加班費率\n  + 假日加班時數 × 假日加班費率', deps: ['加班時數', 'OT_RATE', '假日加班時數', 'HOLIDAY_OT_RATE'], where: [W_SAL('加班時數'), W_PS], who: '自動' },
     { id: '支薪金額', col: 3, g: 'C', desc: '自動計算', formula: '支薪金額 = 支薪時數 × 支薪費率', deps: ['支薪時數', 'PAY_RATE'], where: [W_SAL('支薪時數'), W_PS], who: '自動' },
-    { id: '請假扣款', col: 3, g: 'C', desc: '自動計算', formula: '請假扣款 = (請假時數 + 結構性請假時數) × 請假扣款費率', deps: ['請假時數', '結構性請假時數', 'LEAVE_RATE'], where: [W_PS], who: '自動' },
+    { id: '請假扣款', col: 3, g: 'C', desc: '自動計算', formula: '請假扣款 = (請假時數 + 結構性請假時數) × 請假扣款費率\n  + 病假時數 × 請假扣款費率 × 病假扣款比例', deps: ['請假時數', '結構性請假時數', 'LEAVE_RATE', '病假時數', 'SICK_PCT'], where: [W_PS], who: '自動' },
+    { id: '主管人數津貼', label: '主管安親／美語津貼', col: 3, g: 'C', desc: '當月輸入全校人數時自動帶出（也可手動改）', formula: '主管安親津貼 = (安親總人數 − 60) × 300\n主管美語津貼 = (美語總人數 − 80) × 200', deps: ['本月安親總人數', '本月美語總人數', 'LEAD_PARAMS'], where: [W_SAL('主管安親津貼')], who: '自動（老闆可改）' },
     { id: '遲到扣款', col: 3, g: 'C', desc: '自動計算', formula: '遲到扣款 = 遲到次數 × 遲到扣款', deps: ['遲到次數', 'LATE_FEE'], where: [W_PS], who: '自動' },
     { id: '全勤獎金實發', label: '全勤獎金（實發）', col: 3, g: 'C', desc: '本月實際發放的全勤獎金', formula: '手動指定「全勤」→ 全勤獎金金額\n手動指定「非全勤」→ 0\n自動 → 符合全勤條件才發', deps: ['全勤獎金設定', '全勤指定', '請假時數', '遲到次數', 'ATT_RULE'], where: [W_PS], who: '自動' },
     { id: '美語津貼', col: 3, g: 'C', desc: '輸入人數時自動帶出（也可手動改）', formula: '美語津貼 = 美語人數 × 美語津貼費率', deps: ['美語人數', 'ENG_RATE'], where: [W_OWNER('美語津貼')], who: '自動（老闆可改）' },
@@ -13335,7 +13422,7 @@
     { id: '兼職美語薪資', label: '美語授課／與外師共同上課津貼', col: 3, g: 'C', desc: '自動計算', formula: '美語授課津貼 = 兼職美語授課時數 × 美語授課時薪\n與外師共同上課津貼 = 與外師共同上課時數 × 與外師共同上課時薪\n（員工沒設時薪就用公式設定頁預設）', deps: ['兼職美語授課時數', '與外師共同上課時數', 'PT_TEACH_RATE', 'PT_ASSIST_RATE'], where: [W_SAL('兼職美語授課時數'), W_PS], who: '自動' },
     // ⑤ 小計
     { id: 'A', label: '(A) 約定薪資', col: 4, g: 'S', desc: '薪資條第一區', formula: 'A = 底薪 + 全勤獎金（實發）+ 年資津貼', deps: ['底薪', '全勤獎金實發', '年資津貼'], where: [W_PS], who: '自動' },
-    { id: 'B', label: '(B) 非固定支付', col: 4, g: 'S', desc: '薪資條第二區', formula: 'B = 主管 + 美語 + 美語輔導 + 數學班\n  + 帶班人數 + 混班 + 數學(手動) + 留班\n  + 考試獎金 + 其他津貼 + 補貼（勞健保／退休金）\n  + 帶班數津貼 + 授課(時數×職等) + 奇趣/行政\n  + 美語帶班人數 + Writing + 美語授課 + 與外師共同上課\n  + 加班費 + 支薪金額 + 考試津貼 + 預繳津貼 + 獎金', deps: ['主管津貼', '美語津貼', '美語輔導津貼', '數學班津貼', '帶班人數津貼', '混班津貼', '數學津貼', '留班獎金', '考試獎金', '其他津貼', '補貼勞健保退休', '帶班數津貼', '美語帶班人數津貼', '授課金額', '美語部固定項目', 'Writing人數津貼', '兼職美語薪資', '加班費', '支薪金額', '考試津貼', '預繳津貼', '獎金'], where: [W_PS], who: '自動' },
+    { id: 'B', label: '(B) 非固定支付', col: 4, g: 'S', desc: '薪資條第二區', formula: 'B = 主管 + 美語 + 美語輔導 + 數學班\n  + 帶班人數 + 混班 + 數學(手動) + 留班\n  + 考試獎金 + 其他津貼 + 補貼（勞健保／退休金）\n  + 帶班數津貼 + 授課(時數×職等) + 奇趣/行政\n  + 美語帶班人數 + Writing + 美語授課 + 與外師共同上課\n  + 加班費 + 支薪金額 + 考試津貼 + 預繳津貼 + 獎金', deps: ['主管人數津貼', '主管津貼', '美語津貼', '美語輔導津貼', '數學班津貼', '帶班人數津貼', '混班津貼', '數學津貼', '留班獎金', '考試獎金', '其他津貼', '補貼勞健保退休', '帶班數津貼', '美語帶班人數津貼', '授課金額', '美語部固定項目', 'Writing人數津貼', '兼職美語薪資', '加班費', '支薪金額', '考試津貼', '預繳津貼', '獎金'], where: [W_PS], who: '自動' },
     { id: 'C', label: '(C) 應代扣', col: 4, g: 'S', desc: '薪資條第三區', formula: 'C = 勞保自付 + 健保自付 + 健保眷屬\n  + 退休金提撥 + 請假扣款 + 遲到扣款 + 扣款', deps: ['勞保自付', '健保自付', '健保眷屬自付', '退休金提撥', '請假扣款', '遲到扣款', '扣款'], where: [W_PS], who: '自動' },
     { id: 'D', label: '(D) 現金給付', col: 4, g: 'S', desc: '薪資條第四區', formula: 'D = 現金給付', deps: ['現金給付'], where: [W_PS], who: '自動' },
     // ⑥ 結果

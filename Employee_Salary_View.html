@@ -182,7 +182,7 @@ let DATA = null;
 let currentEmp = null;
 // 公式參數：與 index.html／Formula_Settings.html 相同，雲端 DATA.formulaConfig 有設定時以雲端為準
 const FORMULA_DEFAULTS = { OT_RATE: 180, HOLIDAY_OT_RATE: 180, PAY_RATE: 180, LEAVE_RATE: 133, LATE_FEE: 100,
-  ATT_REQUIRE_NO_LEAVE: true, ATT_REQUIRE_NO_LATE: true, UNLOCK_DAY: 17 };
+  ATT_REQUIRE_NO_LEAVE: true, ATT_REQUIRE_NO_LATE: true, UNLOCK_DAY: 17, SICK_PCT: 50 };
 function FC(k) {
   const c = DATA && DATA.formulaConfig;
   if (c && c[k] !== undefined && c[k] !== null && c[k] !== '') return c[k];
@@ -383,7 +383,7 @@ function renderPayslip() {
   const sal = findSalary(emp['員工編號'], month) || {};
   // 全勤：主管可手動指定「全勤／非全勤」，留空＝自動（無請假、無遲到）
   const attOv = String(sal['全勤'] || '');
-  const noLL = (!FC('ATT_REQUIRE_NO_LEAVE') || (Number(sal['請假時數'])||0)===0) && (!FC('ATT_REQUIRE_NO_LATE') || (Number(sal['遲到次數'])||0)===0);
+  const noLL = (!FC('ATT_REQUIRE_NO_LEAVE') || ((Number(sal['請假時數'])||0) + (Number(sal['病假時數'])||0))===0) && (!FC('ATT_REQUIRE_NO_LATE') || (Number(sal['遲到次數'])||0)===0);
   const attBonus = attOv === '全勤' ? (Number(emp['全勤獎金'])||0)
                  : attOv === '非全勤' ? 0
                  : (noLL ? (Number(emp['全勤獎金'])||0) : 0);
@@ -397,6 +397,8 @@ function renderPayslip() {
   const leaveH = Number(sal['請假時數'])||0;
   const LEAVE_RATE = Number(FC('LEAVE_RATE')); // 請假扣薪（公式設定頁可改，預設 133 元/小時）
   const leaveD = Math.round(leaveH * LEAVE_RATE);
+  const sickH = Number(sal['病假時數'])||0;
+  const sickD = Math.round(sickH * LEAVE_RATE * Number(FC('SICK_PCT')) / 100);   // 病假扣款（預設一半）
   const lateCnt = Number(sal['遲到次數'])||0;
   const lateD = lateCnt * Number(FC('LATE_FEE'));
 
@@ -422,6 +424,8 @@ function renderPayslip() {
     [`支薪金額 Paid Hours Pay (×${FC('PAY_RATE')}/hr)`, Math.round((Number(sal['支薪時數'])||0) * Number(FC('PAY_RATE')))],
     ['考試津貼 Exam Allowance', sal['考試津貼']],
     ['預繳津貼 Prepay Allowance', sal['預繳津貼']],
+    ['主管安親津貼 Lead After-school Bonus', sal['主管安親津貼']],
+    ['主管美語津貼 Lead English Bonus', sal['主管美語津貼']],
     ['獎金 Bonus', sal['獎金']],
     [SegPay.ROW_LABEL + ' Proration', seg ? seg.adj : 0],
     // 以下為人數資訊欄，不計入金額
@@ -436,10 +440,12 @@ function renderPayslip() {
     ['健保自付 Health Ins', emp['健保自付']],
     ['請假時數 Leave Hours', leaveH],
     [`請假扣款 Leave Deduct (×${LEAVE_RATE}/hr)`, leaveD],
+    ['病假時數 Sick Hours', sickH],
+    [`病假扣款 Sick Deduct (${FC('SICK_PCT')}%)`, sickD],
     ['遲到扣款 Late', lateD],
     ['扣款 Deduction', sal['扣款']]
   ];
-  const subC = deductions.filter(([k])=>!k.startsWith('請假時數'))
+  const subC = deductions.filter(([k])=>!/^(請假|病假)時數/.test(k))
     .reduce((s,[,v])=>s+(Number(v)||0), 0);
   const subD = Number(emp['現金給付'])||0;
   const net = subA + subB - subC - subD;
@@ -521,7 +527,7 @@ document.addEventListener('keydown', e => {
   }
 });
 </script>
-<div style="position:fixed;right:12px;bottom:10px;z-index:9999;font:700 12px 'Courier New',monospace;color:#475569;background:rgba(255,255,255,.85);padding:3px 9px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.12)" title="版本（修改記錄請見主系統右下角）">V20261220V2030</div>
+<div style="position:fixed;right:12px;bottom:10px;z-index:9999;font:700 12px 'Courier New',monospace;color:#475569;background:rgba(255,255,255,.85);padding:3px 9px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.12)" title="版本（修改記錄請見主系統右下角）">V20261221V1030</div>
 <!-- 👁 密碼顯示／隱藏按鈕：自動加到每一個密碼欄位（含之後才產生的欄位） -->
 <style>
   .pwd-eye-wrap { position: relative; vertical-align: middle; max-width: 100%; }
